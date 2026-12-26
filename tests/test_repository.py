@@ -1,6 +1,8 @@
 """Checks that the database itself enforces the important rules."""
 
 import sqlite3
+import threading
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 
 import pytest
@@ -69,3 +71,18 @@ def test_data_survives_reopening(tmp_path) -> None:
 def test_time_without_a_zone_is_rejected() -> None:
     with pytest.raises(ValueError, match="time zone"):
         repository.to_timestamp(datetime(2026, 12, 26))
+
+
+def test_several_processes_can_create_the_database_at_once(tmp_path) -> None:
+    # The website and collector start together, so both may find no database.
+    together = threading.Barrier(4)
+
+    def connect(path) -> None:
+        together.wait()
+        repository.connect(path).close()
+
+    with ThreadPoolExecutor(4) as pool:
+        for attempt in range(10):
+            path = tmp_path / f"{attempt}.db"
+            # Reading the results raises any error from the threads.
+            list(pool.map(connect, [path] * 4))

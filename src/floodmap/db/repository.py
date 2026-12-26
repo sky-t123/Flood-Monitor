@@ -6,6 +6,7 @@ if something fails, none of them.
 """
 
 import sqlite3
+import time
 from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -14,6 +15,9 @@ from pathlib import Path
 
 from floodmap import config
 from floodmap.usgs.parser import Gauge, Reading
+
+
+SETUP_TIMEOUT_SECONDS = 10.0
 
 
 @dataclass(frozen=True, slots=True)
@@ -47,11 +51,28 @@ def connect(path: Path | str) -> sqlite3.Connection:
     connection.row_factory = sqlite3.Row
     # SQLite ignores foreign keys unless each connection turns them on.
     connection.execute("PRAGMA foreign_keys = ON")
-    # Lets the website read while the collector is writing.
-    connection.execute("PRAGMA journal_mode = WAL")
-    schema = resources.files("floodmap.db").joinpath("schema.sql")
-    connection.executescript(schema.read_text(encoding="utf-8"))
+    _set_up(connection)
     return connection
+
+
+def _set_up(connection: sqlite3.Connection) -> None:
+    schema = resources.files("floodmap.db").joinpath("schema.sql")
+    script = schema.read_text(encoding="utf-8")
+    give_up_at = time.monotonic() + SETUP_TIMEOUT_SECONDS
+    while True:
+        try:
+            # WAL lets the website read while the collector is writing.
+            connection.execute("PRAGMA journal_mode = WAL")
+            connection.executescript(script)
+            return
+        except sqlite3.OperationalError as error:
+            # The website and collector may both be creating the database.
+            # SQLite does not always wait its turn when turning on WAL, so
+            # do the waiting here. Every step is safe to repeat.
+            is_busy = error.sqlite_errorcode & 0xFF == sqlite3.SQLITE_BUSY
+            if not is_busy or time.monotonic() > give_up_at:
+                raise
+            time.sleep(0.05)
 
 
 def connect_read_only(path: Path | str) -> sqlite3.Connection:
@@ -262,11 +283,11 @@ def series_levels(
 
 
 def delete_readings_before(
-    connection: sqlite3.Connection, time: datetime
+    connection: sqlite3.Connection, cutoff: datetime
 ) -> int:
-    """Delete readings observed before a time and return how many."""
+    """Delete readings observed before the cutoff and return how many."""
     return connection.execute(
-        "DELETE FROM readings WHERE observed_at < ?", (to_timestamp(time),)
+        "DELETE FROM readings WHERE observed_at < ?", (to_timestamp(cutoff),)
     ).rowcount
 
 
@@ -330,11 +351,11 @@ def finish_run(
     )
 
 
-def to_timestamp(time: datetime) -> int:
+def to_timestamp(moment: datetime) -> int:
     """Convert a time to the whole UTC seconds stored in the database."""
-    if time.tzinfo is None:
+    if moment.tzinfo is None:
         raise ValueError("time must have a time zone")
-    return int(time.timestamp())
+    return int(moment.timestamp())
 
 
 def _from_timestamp(seconds: int | None) -> datetime | None:
