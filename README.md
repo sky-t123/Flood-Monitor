@@ -127,6 +127,7 @@ A status is `rising_quickly`, `rising`, `steady`, `falling` or `no_recent_data`.
 - **The API only reads the database.** It never calls USGS, so pages stay fast and stored data stays available when USGS is down. The cost is that data can be about 15 minutes behind.
 - **Old data is reported, not treated as a crash.** The health endpoint returns 200 with `"status": "stale"`, so a hosting service does not restart a working website.
 - **The browser does the filtering.** The page loads all the gauges once (about 200), so filters respond instantly. With many thousands of gauges, the server should filter instead, which the API already supports.
+- **Gauge names are tidied only for display.** USGS names are mostly capitals and abbreviations, so the page makes them easier to read. The API keeps the official names.
 - **Shape and color both show status.** Each status has its own shape, so the map does not depend on telling colors apart.
 - **Charts show gaps as gaps.** The line breaks when readings are more than 2 hours apart, instead of suggesting levels nobody measured. The scale fits each gauge's own range, because some gauges read above 500 feet and a real rise would be invisible on a scale from zero.
 - **A chart's readings load when its gauge is selected.** This keeps the map quick to open. The cost is a short wait for each chart.

@@ -1,12 +1,14 @@
 :root {
   color-scheme: light;
-  --ink: #1b1f23;
-  --muted: #555c63;
-  --line: #d5d9dd;
-  --page: #ffffff;
-  --panel: #f5f7f9;
-  --accent: #1558d6;
-  --warning: #fff3d6;
+  --ink: #27323b;
+  --muted: #5a6670;
+  --line: #e1e6e9;
+  --control-line: #87929b;
+  --surface: #ffffff;
+  --page: #f6f8f8;
+  --hover: #e9eff2;
+  --accent: #1f6aa5;
+  --warning: #fdf3dc;
 }
 
 * {
@@ -43,29 +45,32 @@ a {
   align-items: baseline;
   justify-content: space-between;
   gap: 0 1rem;
-  padding: 0.75rem 1rem;
+  padding: 0.75rem 1.25rem;
+  background: var(--surface);
 }
 
 .page-header h1 {
   margin: 0;
-  font-size: 1.4rem;
+  font-size: 1.35rem;
+  font-weight: 650;
 }
 
 .page-header p {
   margin: 0;
   color: var(--muted);
+  font-size: 0.9rem;
 }
 
 .disclaimer,
 .notice {
   margin: 0;
-  padding: 0.5rem 1rem;
+  padding: 0.5rem 1.25rem;
   border-top: 1px solid var(--line);
   font-size: 0.9rem;
 }
 
 .disclaimer {
-  background: var(--panel);
+  background: var(--page);
 }
 
 .notice {
@@ -104,54 +109,75 @@ main {
 .legend-panel,
 .rising-panel,
 .details {
-  padding: 1rem;
+  padding: 1.25rem;
 }
 
 .legend-panel h2,
 .rising-panel h2 {
-  margin: 0 0 0.5rem;
-  font-size: 1rem;
+  margin: 0 0 0.6rem;
+  font-size: 0.95rem;
 }
 
 .filters {
   display: grid;
-  grid-template-columns: auto 1fr;
-  gap: 0.5rem 0.75rem;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.4rem 0.75rem;
   align-items: center;
 }
 
+.filters label {
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
 .filters button {
-  grid-column: 2;
-  justify-self: start;
+  justify-self: end;
 }
 
 select,
 button {
   min-height: 2.75rem;
   padding: 0 0.75rem;
-  border: 1px solid #868e96;
-  border-radius: 6px;
+  border: 1px solid var(--control-line);
+  border-radius: 8px;
   color: inherit;
-  background: var(--page);
+  background: var(--surface);
   font: inherit;
 }
 
 select {
   width: 100%;
+  padding: 0 0.5rem;
+  font-size: 0.9rem;
 }
 
 button {
   cursor: pointer;
 }
 
+button:hover {
+  background: var(--hover);
+}
+
+.plain-button {
+  padding: 0 0.5rem;
+  border-color: transparent;
+  color: var(--accent);
+  background: none;
+  font-size: 0.85rem;
+}
+
 #count {
-  min-height: 1.5em;
-  margin: 0.75rem 0 0;
+  margin: 0;
+  white-space: nowrap;
+  color: var(--muted);
+  font-size: 0.85rem;
 }
 
 .legend {
   display: grid;
-  gap: 0.4rem;
+  gap: 0.3rem;
+  font-size: 0.9rem;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -165,14 +191,15 @@ button {
 }
 
 .hint {
+  margin: 0.6rem 0 0;
   color: var(--muted);
-  font-size: 0.85rem;
+  font-size: 0.8rem;
 }
 
 #rising {
   display: grid;
-  gap: 0.4rem;
-  margin: 0;
+  gap: 0.1rem;
+  margin: 0 -0.5rem;
   padding: 0;
   list-style: none;
 }
@@ -180,17 +207,18 @@ button {
 #rising button {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
+  gap: 0.6rem;
   width: 100%;
-  padding: 0.4rem 0.6rem;
-  border-color: var(--line);
-  font-size: 0.85rem;
+  padding: 0.4rem 0.5rem;
+  border-color: transparent;
+  background: none;
+  font-size: 0.875rem;
   line-height: 1.3;
   text-align: left;
 }
 
 #rising button:hover {
-  background: var(--panel);
+  background: var(--hover);
 }
 
 #rising span {
@@ -203,6 +231,7 @@ button {
 
 .details {
   border-top: 1px solid var(--line);
+  background: var(--surface);
 }
 
 .details-header {
@@ -237,7 +266,14 @@ button {
 
 #map {
   height: 100%;
+  background: var(--surface);
   font: inherit;
+}
+
+/* Fade the background map so the gauges stand out. */
+.leaflet-tile-pane {
+  opacity: 0.55;
+  filter: saturate(0.7);
 }
 
 .map-area .leaflet-control-attribution {
@@ -254,7 +290,7 @@ button {
   padding: 0.75rem 1rem;
   border: 1px solid var(--line);
   border-radius: 8px;
-  background: var(--page);
+  background: var(--surface);
   box-shadow: 0 2px 8px rgb(0 0 0 / 20%);
   text-align: center;
   transform: translateX(-50%);
@@ -309,10 +345,32 @@ button {
 }
 
 .popup dl {
-  display: grid;
-  grid-template-columns: auto 1fr;
-  gap: 0.15rem 0.75rem;
   margin: 0;
+}
+
+.popup-main {
+  display: flex;
+  gap: 1.5rem;
+}
+
+.popup-main dt {
+  font-size: 0.8rem;
+}
+
+.popup-main dd {
+  font-size: 1.25rem;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.popup-details {
+  padding-top: 0.6rem;
+  font-size: 0.8rem;
+}
+
+.popup-details div {
+  display: flex;
+  gap: 0.4rem;
 }
 
 .popup dt {
@@ -342,6 +400,11 @@ button {
     width: 20rem;
     overflow-y: auto;
     border-right: 1px solid var(--line);
+  }
+
+  .legend-panel,
+  .rising-panel {
+    padding-top: 0;
   }
 
   .main-view {

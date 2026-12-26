@@ -1,6 +1,6 @@
 // The list of fastest-rising gauges.
 
-import { formatChange } from "./format.js";
+import { formatChange, formatName } from "./format.js";
 import { statusIcon } from "./status.js";
 
 const list = document.getElementById("rising");
@@ -19,7 +19,7 @@ export function showRising(gauges, onChoose) {
       button.dataset.id = gauge.id;
       button.innerHTML = statusIcon(gauge.status);
       const name = document.createElement("span");
-      name.textContent = gauge.name;
+      name.textContent = formatName(gauge.name);
       const change = document.createElement("strong");
       change.textContent = formatChange(gauge.change_ft);
       button.append(name, change);

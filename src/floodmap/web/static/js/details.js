@@ -1,6 +1,7 @@
 // The panel that shows the 7-day chart for the selected gauge.
 
 import { fetchReadings } from "./api.js";
+import { formatName } from "./format.js";
 import { CHART_HOURS, drawLevelChart, summarize } from "./level-chart.js";
 
 const byId = (id) => document.getElementById(id);
@@ -25,7 +26,7 @@ export function openDetails(selected) {
     openedFrom = document.activeElement;
   }
   gauge = selected;
-  title.textContent = `${gauge.name}: last 7 days`;
+  title.textContent = `${formatName(gauge.name)}: last 7 days`;
   clearChart();
   showMessage("Loading readings…");
   panel.hidden = false;

@@ -1,6 +1,6 @@
 // Draws the map and its gauge markers with Leaflet.
 
-import { formatChange, formatLevel, formatTime } from "./format.js";
+import { formatChange, formatLevel, formatName, formatTime } from "./format.js";
 import { STATUSES, statusIcon } from "./status.js";
 
 const L = window.L;
@@ -58,7 +58,11 @@ export function createGaugeMap(element, { onTileError, onSelect }) {
         // Leaflet expects latitude first.
         marker = L.marker([gauge.latitude, gauge.longitude], {
           icon: createIcon(gauge.status),
-        }).bindPopup("");
+        }).bindPopup("", {
+          maxWidth: 260,
+          // Keep clear of the zoom buttons on small screens.
+          autoPanPaddingTopLeft: [52, 10],
+        });
         marker.on("popupopen", () => onSelect(gauge.id));
         marker.addTo(map);
         markers.set(gauge.id, marker);
@@ -88,7 +92,7 @@ function updateMarker(marker, gauge) {
   // Read out by screen readers when the marker is focused.
   marker
     .getElement()
-    .setAttribute("aria-label", `${gauge.name}, ${labelOf(gauge)}`);
+    .setAttribute("aria-label", `${formatName(gauge.name)}, ${labelOf(gauge)}`);
 }
 
 function createIcon(status) {
@@ -104,28 +108,22 @@ function createPopup(gauge) {
   popup.className = "popup";
 
   const title = document.createElement("h3");
-  title.textContent = gauge.name;
+  title.textContent = formatName(gauge.name);
 
   const status = document.createElement("p");
   status.className = "popup-status";
   status.innerHTML = statusIcon(gauge.status);
   status.append(labelOf(gauge));
 
-  const details = document.createElement("dl");
-  const rows = [
+  const main = createList("popup-main", [
     ["Water level", formatLevel(gauge.level_ft)],
     ["3-hour change", formatChange(gauge.change_ft)],
+  ]);
+  const details = createList("popup-details", [
     ["Last reading", formatTime(gauge.observed_at)],
     ["County", gauge.county ?? "not available"],
     ["Site type", gauge.site_type],
-  ];
-  for (const [name, value] of rows) {
-    const term = document.createElement("dt");
-    term.textContent = name;
-    const description = document.createElement("dd");
-    description.textContent = value;
-    details.append(term, description);
-  }
+  ]);
 
   const note = document.createElement("p");
   note.className = "hint";
@@ -133,8 +131,23 @@ function createPopup(gauge) {
     "Level is measured from this gauge's own reference point, so it can't " +
     "be compared with other gauges.";
 
-  popup.append(title, status, details, note);
+  popup.append(title, status, main, details, note);
   return popup;
+}
+
+function createList(className, rows) {
+  const list = document.createElement("dl");
+  list.className = className;
+  for (const [name, value] of rows) {
+    const row = document.createElement("div");
+    const term = document.createElement("dt");
+    term.textContent = name;
+    const description = document.createElement("dd");
+    description.textContent = value;
+    row.append(term, description);
+    list.append(row);
+  }
+  return list;
 }
 
 function labelOf(gauge) {

@@ -13,6 +13,9 @@ const MAX_GAP_MS = 2 * HOUR_MS;
 // doesn't fill the chart and look dramatic.
 const MIN_RANGE_FT = 0.5;
 
+const LINE_COLOR = "#1f6aa5";
+const GRID = { color: "#e9edf0" };
+
 export function drawLevelChart(canvas, readings) {
   const points = toPoints(readings);
   const now = Date.now();
@@ -22,8 +25,8 @@ export function drawLevelChart(canvas, readings) {
       datasets: [
         {
           data: points,
-          borderColor: "#1558d6",
-          backgroundColor: "#1558d6",
+          borderColor: LINE_COLOR,
+          backgroundColor: LINE_COLOR,
           borderWidth: 2,
           pointRadius: points.map((_, i) => (isAlone(points, i) ? 2 : 0)),
           pointHoverRadius: 5,
@@ -45,11 +48,13 @@ export function drawLevelChart(canvas, readings) {
           afterBuildTicks: (axis) => {
             axis.ticks = midnights(axis.min, axis.max);
           },
+          grid: GRID,
           ticks: { callback: (time) => formatDay(time), maxRotation: 0 },
           title: { display: true, text: "Central time" },
         },
         y: {
           ...levelRange(points),
+          grid: GRID,
           ticks: { callback: (feet) => feet.toFixed(1), maxTicksLimit: 6 },
           title: { display: true, text: "Water level (ft)" },
         },

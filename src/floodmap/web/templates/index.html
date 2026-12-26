@@ -30,19 +30,21 @@
     <div class="sidebar">
       <section class="filter-panel" aria-label="Filters">
         <form id="filters" class="filters">
-          <label for="county">County</label>
-          <select id="county" disabled>
-            <option value="">All counties</option>
-          </select>
-
-          <label for="status">Status</label>
-          <select id="status" disabled>
-            <option value="">All statuses</option>
-          </select>
-
-          <button type="reset" id="clear">Clear filters</button>
+          <div>
+            <label for="county">County</label>
+            <select id="county" disabled>
+              <option value="">All counties</option>
+            </select>
+          </div>
+          <div>
+            <label for="status">Status</label>
+            <select id="status" disabled>
+              <option value="">All statuses</option>
+            </select>
+          </div>
+          <p id="count" role="status"></p>
+          <button type="reset" id="clear" class="plain-button">Clear filters</button>
         </form>
-        <p id="count" role="status"></p>
       </section>
 
       <section class="legend-panel">
