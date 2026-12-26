@@ -64,6 +64,27 @@ class UsgsClient:
             },
         )
 
+    def history_pages(
+        self, observed_since: datetime, changed_since: datetime | None = None
+    ) -> Iterator[Any]:
+        """Yield pages of the state's readings observed since a time.
+
+        With changed_since, include only readings that USGS has added or
+        updated since then.
+        """
+        params = {
+            "f": "json",
+            "parameter_code": config.GAGE_HEIGHT_CODE,
+            "state_name": config.STATE_NAME,
+            "datetime": f"{_format_time(observed_since)}/..",
+            "limit": config.USGS_HISTORY_PAGE_SIZE,
+        }
+        if changed_since is not None:
+            params["last_modified"] = f"{_format_time(changed_since)}/.."
+        return self._pages(
+            f"{config.USGS_BASE_URL}/continuous/items", params
+        )
+
     def gauge_pages(self, gauge_ids: Iterable[str]) -> Iterator[Any]:
         """Yield pages of details for these gauges, many per request."""
         for batch in batched(gauge_ids, config.USGS_GAUGES_PER_REQUEST):
@@ -86,6 +107,7 @@ class UsgsClient:
             if next_url is None:
                 return
             next_params = None  # The next link already includes them.
+            self._sleep(config.USGS_PAUSE_SECONDS)
         raise UsgsResponseError(
             f"Stopped after {config.USGS_MAX_PAGES} pages; "
             "the 'next' links may be looping"
@@ -151,6 +173,10 @@ class UsgsClient:
         raise UsgsRequestError(
             f"Gave up after {config.USGS_MAX_ATTEMPTS} attempts: {problem}"
         )
+
+
+def _format_time(time: datetime) -> str:
+    return time.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
 def _next_link(page: Any) -> str | None:

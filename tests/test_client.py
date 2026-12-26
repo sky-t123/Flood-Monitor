@@ -204,3 +204,12 @@ def test_no_gauges_means_no_request() -> None:
 
     assert list(client.gauge_pages([])) == []
     assert session.calls == []
+
+
+def test_pauses_between_pages(load_fixture) -> None:
+    first = load_fixture("latest_page_1.json")
+    client, _, waits = make_client(reply(first), reply())
+
+    list(client.latest_pages())
+
+    assert waits == [config.USGS_PAUSE_SECONDS]

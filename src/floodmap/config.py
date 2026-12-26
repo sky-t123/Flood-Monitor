@@ -29,7 +29,11 @@ USGS_API_KEY_VARIABLE: Final = "USGS_API_KEY"
 STATE_NAME: Final = "Alabama"
 GAGE_HEIGHT_CODE: Final = "00065"
 USGS_PAGE_SIZE: Final = 1000
+USGS_HISTORY_PAGE_SIZE: Final = 10_000
 USGS_MAX_PAGES: Final = 100
+
+# A pause between pages, to go easy on a free public service.
+USGS_PAUSE_SECONDS: Final = 1.0
 
 # Gauge IDs go in the URL, so this keeps it to a safe length.
 USGS_GAUGES_PER_REQUEST: Final = 75
@@ -46,3 +50,19 @@ USGS_MAX_RETRY_SECONDS: Final = 60.0
 
 # Log a warning when this few requests are left in the rate limit.
 USGS_LOW_REQUESTS_REMAINING: Final = 50
+
+# Collecting and keeping readings.
+DATABASE_PATH_VARIABLE: Final = "FLOODMAP_DATABASE"
+DEFAULT_DATABASE_PATH: Final = "data/floodmap.db"
+COLLECT_EVERY: Final = timedelta(minutes=15)
+
+# How far back each run looks. An empty database gets this much history, and
+# an outage up to this long is filled in afterwards.
+HISTORY_PERIOD: Final = timedelta(days=7)
+
+# Each run asks for changes since the last successful run began, plus this
+# much overlap in case USGS publishes some changes late.
+CHANGES_OVERLAP: Final = timedelta(hours=1)
+
+# Older readings are deleted, and are skipped if USGS sends them.
+KEEP_READINGS_FOR: Final = timedelta(days=30)
