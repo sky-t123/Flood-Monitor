@@ -23,3 +23,19 @@ jobs:
         run: python -m pip install -e ".[dev]"
       - name: Run tests
         run: python -m pytest
+
+  docker:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      # Only the website, so this check never depends on USGS being up.
+      - name: Build the image and start the website
+        run: docker compose up --build --wait web
+      - name: Check the page and API respond
+        run: |
+          curl --fail --silent --show-error --output /dev/null http://127.0.0.1:8000/
+          curl --fail --silent --show-error http://127.0.0.1:8000/api/gauges
+      - name: Show logs if something failed
+        if: failure()
+        run: docker compose logs
