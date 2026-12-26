@@ -9,7 +9,7 @@ from floodmap import config
 from floodmap.db import repository
 from floodmap.db.repository import SaveCounts
 from floodmap.usgs.client import UsgsClient
-from floodmap.usgs.errors import UsgsError
+from floodmap.usgs.errors import UsgsError, UsgsRequestError
 from floodmap.usgs.parser import (
     Gauge,
     Reading,
@@ -31,9 +31,9 @@ def run_import(
 ) -> bool:
     """Import everything new since the last successful run. Safe to repeat.
 
-    Returns False if USGS could not be used. Any other error is recorded and
-    then raised, since it is likely a bug. Either way, pages already saved
-    are kept, and the next run asks for the missing ones again.
+    Returns False if anything could not be fetched from USGS. Any other error
+    is recorded and then raised, since it is likely a bug. Either way, pages
+    already saved are kept, and the next run asks for the missing ones again.
     """
     started_at = clock()
     oldest_kept = started_at - config.KEEP_READINGS_FOR
@@ -42,16 +42,22 @@ def run_import(
         run_id = repository.start_run(connection, started_at)
 
     added = revised = 0
+    gauge_error: UsgsError | None = None
     try:
         for readings in _fetch_batches(client, started_at, last_success):
             recent = [r for r in readings if r.observed_at >= oldest_kept]
-            counts = _save_batch(connection, client, recent)
+            counts, error = _save_batch(connection, client, recent)
+            gauge_error = gauge_error or error
             added += counts.added
             revised += counts.revised
         with connection:
             deleted = repository.delete_readings_before(
                 connection, oldest_kept
             )
+        # Everything else is saved by now. Counting this run as a failure
+        # makes the next one ask for the skipped readings again.
+        if gauge_error is not None:
+            raise gauge_error
     except Exception as error:
         with connection:
             repository.finish_run(
@@ -122,11 +128,12 @@ def _save_batch(
     connection: sqlite3.Connection,
     client: UsgsClient,
     readings: list[Reading],
-) -> SaveCounts:
+) -> tuple[SaveCounts, UsgsError | None]:
+    """Save readings, and return any gauge lookup error worth retrying."""
     # Finish every request before writing, so the database is never locked
     # while waiting on the network.
     known = repository.known_gauge_ids(connection)
-    new_gauges = _fetch_new_gauges(client, readings, known)
+    new_gauges, error = _fetch_new_gauges(client, readings, known)
 
     known |= {gauge.monitoring_location_id for gauge in new_gauges}
     usable = [r for r in readings if r.monitoring_location_id in known]
@@ -138,18 +145,20 @@ def _save_batch(
 
     with connection:
         repository.save_gauges(connection, new_gauges)
-        return repository.save_readings(connection, usable)
+        return repository.save_readings(connection, usable), error
 
 
 def _fetch_new_gauges(
     client: UsgsClient, readings: list[Reading], known: set[str]
-) -> list[Gauge]:
+) -> tuple[list[Gauge], UsgsError | None]:
     new_ids = {r.monitoring_location_id for r in readings} - known
     try:
-        return fetch_gauges(client, sorted(new_ids))
+        return fetch_gauges(client, sorted(new_ids)), None
     except UsgsError as error:
         if not known:
             raise
         # One new gauge should not stop updates for all the others.
         logger.warning("Could not fetch new gauge details: %s", error)
-        return []
+        # A failed request may work next time. Unusable details would not,
+        # and retrying them would make every later run count as a failure.
+        return [], error if isinstance(error, UsgsRequestError) else None

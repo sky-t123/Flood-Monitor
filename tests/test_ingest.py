@@ -150,27 +150,61 @@ def test_usgs_failure_keeps_existing_data(
     assert run["finished_at"] is not None
 
 
-def test_new_gauge_without_details_does_not_block_others(
+def test_new_gauge_is_retried_without_blocking_others(
     connection, latest, gauges, caplog
 ) -> None:
     newcomer = copy.deepcopy(latest["features"][0])
     newcomer["properties"]["monitoring_location_id"] = "USGS-99999999"
     newcomer["properties"]["time_series_id"] = "new-series"
-    later = {**latest, "features": [*latest["features"], newcomer]}
+    newcomer_details = copy.deepcopy(gauges["features"][0])
+    newcomer_details["id"] = "USGS-99999999"
+    # A reading from a gauge already known, to show it is still saved.
+    update = copy.deepcopy(latest["features"][0])
+    update["properties"]["time"] = "2026-12-26T00:59:00+00:00"
+    client, session, _ = make_client(
+        reply(latest),
+        reply(gauges),
+        reply(),
+        # The new gauge's details fail during the second run.
+        reply({"features": [update, newcomer]}),
+        reply(status=400),
+        reply(),
+        # By the third run, USGS is working again.
+        reply(latest),
+        reply({"features": [newcomer]}),
+        reply({"features": [newcomer_details]}),
+    )
+    run_import(connection, client)
+
+    assert run_import(connection, client, NOW + timedelta(hours=2)) is False
+    assert len(stored_readings(connection)) == 5
+    assert "Skipped 1 readings" in caplog.text
+
+    assert run_import(connection, client, NOW + timedelta(hours=4)) is True
+    assert len(stored_readings(connection)) == 6
+    # It asked again from the first run, not the incomplete second one.
+    history_request = session.calls[7]["params"]
+    assert history_request["last_modified"] == "2026-12-26T00:00:00Z/.."
+
+
+def test_new_gauge_with_unusable_details_is_not_retried(
+    connection, latest, gauges
+) -> None:
+    newcomer = copy.deepcopy(latest["features"][0])
+    newcomer["properties"]["monitoring_location_id"] = "USGS-99999999"
+    no_location = {**gauges["features"][0], "geometry": None}
     client, _, _ = make_client(
         reply(latest),
         reply(gauges),
         reply(),
-        reply(later),
-        reply(status=400),
+        reply({"features": [newcomer]}),
+        reply({"features": [no_location]}),
         reply(),
     )
     run_import(connection, client)
 
+    # Asking again would not help, so this must not fail every later run.
     assert run_import(connection, client) is True
-
-    assert len(stored_readings(connection)) == 4
-    assert "Skipped 1 readings" in caplog.text
 
 
 def test_first_import_fails_without_gauge_details(connection, latest) -> None:
