@@ -2,10 +2,11 @@ FROM python:3.13-slim
 
 # Show log messages right away instead of holding them in a buffer.
 ENV PYTHONUNBUFFERED=1 \
-    FLOODMAP_DATABASE=/data/floodmap.db
+    FLOODMAP_DATABASE=/data/floodmap.db \
+    GUNICORN_CMD_ARGS="--bind 0.0.0.0:8000 --workers 2 --access-logfile - --no-control-socket"
 
 WORKDIR /app
-COPY pyproject.toml README.md ./
+COPY pyproject.toml README.md start-both.sh ./
 COPY src ./src
 RUN pip install --no-cache-dir ".[server]" && rm -rf build
 
@@ -16,4 +17,4 @@ USER app
 EXPOSE 8000
 
 # The website. Compose runs the collector from this same image.
-CMD ["gunicorn", "--bind", "0.0.0.0:8000", "--workers", "2", "--access-logfile", "-", "--no-control-socket", "floodmap.web.app:create_app()"]
+CMD ["gunicorn", "floodmap.web.app:create_app()"]
