@@ -1,0 +1,72 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "properties": {
+        "time_series_id": "22d5048e31f14b6e88c08cc068efdcb1",
+        "monitoring_location_id": "USGS-02419000",
+        "parameter_code": "00065",
+        "statistic_id": "00011",
+        "time": "2026-12-26T00:30:00+00:00",
+        "value": "2.10",
+        "unit_of_measure": "ft",
+        "approval_status": "Provisional",
+        "qualifier": null,
+        "last_modified": "2026-12-26T00:48:13.229660+00:00",
+        "method_category": "UNKWN"
+      },
+      "id": "013234a5-ae73-43b8-a475-8faabc2e9bb8",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -85.69495709489374,
+          32.47684012572784
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "time_series_id": "41b253638a294bc495d06a20d23945b0",
+        "monitoring_location_id": "USGS-02342997",
+        "parameter_code": "00065",
+        "statistic_id": "00011",
+        "time": "2026-12-26T00:00:00+00:00",
+        "value": null,
+        "unit_of_measure": "ft",
+        "approval_status": "Provisional",
+        "qualifier": [
+          "DISCONTINUED",
+          "EQUIP"
+        ],
+        "last_modified": "2026-12-26T00:16:29.815834+00:00",
+        "method_category": "UNKWN"
+      },
+      "id": "7c858c4a-39cc-450f-8829-dde232362bdd",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -85.19476666666667,
+          31.88838611111111
+        ]
+      }
+    }
+  ],
+  "numberReturned": 2,
+  "links": [
+    {
+      "type": "application/geo+json",
+      "rel": "self",
+      "title": "This document as GeoJSON",
+      "href": "https://api.waterdata.usgs.gov/ogcapi/v1/collections/latest-continuous/items?f=json&parameter_code=00065&state_name=Alabama&limit=1000"
+    },
+    {
+      "rel": "next",
+      "href": "https://api.waterdata.usgs.gov/ogcapi/v1/collections/latest-continuous/items?cursor=MDNjOTcwNzQtNzcyZC00NTc0LTg2MTUtOGVlYTZjZDhiMGFj&parameter_code=00065&state_name=Alabama&limit=5&f=json",
+      "type": "application/geo+json",
+      "title": "Items (next)"
+    }
+  ],
+  "timeStamp": "2026-12-26T01:10:27.197890Z"
+}
