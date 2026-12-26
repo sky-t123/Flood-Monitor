@@ -1,16 +1,16 @@
 # River and Flood Monitor
 
-A web app that will collect USGS river levels across Alabama and map how fast each one is rising or falling.
+A web app that collects USGS river levels across Alabama and map how fast each one is rising or falling.
 
 > Unofficial student project using provisional USGS data. Not for safety decisions. For flood warnings, visit [weather.gov](https://www.weather.gov).
 
-**Status:** in development. The app loads the last 7 days of Alabama readings from USGS into SQLite and adds new ones every 15 minutes. It works out whether each gauge is rising, steady or falling, and shows them on an interactive map with filters, 7-day water level charts and a list of the fastest-rising gauges. It runs with one Docker command. The public demo is not online yet.
+The app loads the last 7 days of Alabama readings from USGS into SQLite and adds new ones every 15 minutes. It works out whether each gauge is rising, steady or falling, and shows them on an interactive map with filters, 7-day water level charts and a list of the fastest-rising gauges.
 
-**Live demo:** not deployed yet
+**Live demo:** https://alabama-river-monitor.fly.dev
 
 **Screenshot:** coming soon
 
-**Tools used so far:** Python, Flask, SQLite, JavaScript, Leaflet, Chart.js, Requests, Gunicorn, Docker, pytest, GitHub Actions
+**Tools:** Python, Flask, SQLite, JavaScript, Leaflet, Chart.js, Requests, Gunicorn, Docker, Fly.io, pytest, GitHub Actions
 
 ## Architecture
 
@@ -66,6 +66,17 @@ In a second terminal, start the website, then open http://127.0.0.1:5000:
 flask --app floodmap.web.app run
 ```
 
+## Deploy to Fly.io
+
+The settings are in [`fly.toml`](fly.toml). To run your own copy, change the app name there, then create the app and deploy it:
+
+```
+fly apps create your-app-name
+fly deploy --ha=false
+```
+
+`--ha=false` creates one machine instead of two, because both would need the same database. This uses paid resources, so check the [current prices](https://fly.io/docs/about/pricing/) first.
+
 ## API
 
 | Endpoint | Returns |
@@ -103,6 +114,7 @@ A status is `rising_quickly`, `rising`, `steady`, `falling` or `no_recent_data`.
 - **Leaflet and Chart.js are stored in the project.** The site does not depend on a CDN. The cost is updating them by hand.
 - **Map tiles come from the USGS National Map.** They are public domain, need no key, and show rivers clearly. The address is in one config file, and the gauges still work if the tiles fail.
 - **One image, two containers.** The website and collector run from the same image but fail and restart separately. They share a database file, so both must run on the same machine.
+- **The demo runs both parts on one Fly.io machine.** A Fly.io disk attaches to only one machine, so `start-both.sh` runs them together. If either one stops, it stops the other and the machine restarts, so the site cannot look healthy while its data goes out of date. The cost is a short outage during each restart or deployment.
 - **Trend settings live in one file.** See [`config.py`](src/floodmap/config.py). The thresholds are this project's own, not official flood levels.
 
 ## Known limits
@@ -116,4 +128,4 @@ A status is `rising_quickly`, `rising`, `steady`, `falling` or `no_recent_data`.
 
 ## Next steps
 
-Publish the demo.
+Add a screenshot and an architecture diagram.
