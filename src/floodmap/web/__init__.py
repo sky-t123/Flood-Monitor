@@ -1,1 +1,1 @@
-"""The website: a JSON API over the stored readings."""
+"""The website: a map page and the JSON API behind it."""

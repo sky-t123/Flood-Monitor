@@ -16,9 +16,9 @@ dev = ["pytest>=9,<10"]
 [tool.setuptools.packages.find]
 where = ["src"]
 
-# Without this, the installed package would be missing the schema file.
+# Without this, the installed package would be missing these files.
 [tool.setuptools.package-data]
-floodmap = ["db/*.sql"]
+floodmap = ["db/*.sql", "web/static/**/*", "web/templates/*.html"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

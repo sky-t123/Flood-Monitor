@@ -5,7 +5,7 @@ from collections.abc import Callable
 from datetime import datetime
 from pathlib import Path
 
-from flask import Flask, Response
+from flask import Flask, Response, render_template
 from werkzeug.exceptions import HTTPException
 
 from floodmap import config
@@ -28,10 +28,23 @@ def create_app(
     # Create the tables, so the site works before the first import.
     repository.connect(app.config["DATABASE_PATH"]).close()
 
+    app.add_url_rule("/", view_func=_home_page)
     app.register_blueprint(api)
     app.register_error_handler(HTTPException, _error_as_json)
     app.teardown_appcontext(close_connection)
     return app
+
+
+def _home_page() -> str:
+    """Serve the map page. Its scripts then load the data from the API."""
+    return render_template(
+        "index.html",
+        tiles={
+            "url": config.TILE_URL,
+            "credit": config.TILE_CREDIT,
+            "max_zoom": config.TILE_MAX_ZOOM,
+        },
+    )
 
 
 def _error_as_json(error: HTTPException) -> Response:

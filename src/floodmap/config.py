@@ -78,6 +78,18 @@ MAX_READING_HOURS: Final = 168
 DEFAULT_RISING_LIMIT: Final = 10
 MAX_RISING_LIMIT: Final = 50
 
+# Background map from the USGS National Map. It is in the public domain and
+# needs no key. USGS asks for the credit line. Tiles stop at zoom 16.
+TILE_URL: Final = (
+    "https://basemap.nationalmap.gov/arcgis/rest/services/"
+    "USGSTopo/MapServer/tile/{z}/{y}/{x}"
+)
+TILE_CREDIT: Final = (
+    "Map services and data available from U.S. Geological Survey, "
+    "National Geospatial Program."
+)
+TILE_MAX_ZOOM: Final = 16
+
 
 def database_path() -> Path:
     """Return where the database is, creating its folder if needed."""

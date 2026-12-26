@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Alabama River Monitor</title>
+  <meta name="description" content="A live map of how fast Alabama rivers are rising or falling, using USGS data.">
+  <link rel="icon" href="{{ url_for('static', filename='favicon.svg') }}" type="image/svg+xml">
+  <link rel="stylesheet" href="{{ url_for('static', filename='vendor/leaflet-1.9.4/leaflet.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+  <script src="{{ url_for('static', filename='vendor/leaflet-1.9.4/leaflet.js') }}" defer></script>
+  <script src="{{ url_for('static', filename='js/app.js') }}" type="module"></script>
+</head>
+<body>
+  <header class="page-header">
+    <h1>Alabama River Monitor</h1>
+    <p id="updated">Last updated: checking…</p>
+  </header>
+
+  <p class="disclaimer">
+    Unofficial student project using provisional USGS data. Not for safety
+    decisions. For flood warnings, visit
+    <a href="https://www.weather.gov">weather.gov</a>.
+  </p>
+
+  <p id="notice" class="notice" role="status" hidden></p>
+
+  <main>
+    <section class="filter-panel" aria-label="Filters">
+      <form id="filters" class="filters">
+        <label for="county">County</label>
+        <select id="county" disabled>
+          <option value="">All counties</option>
+        </select>
+
+        <label for="status">Status</label>
+        <select id="status" disabled>
+          <option value="">All statuses</option>
+        </select>
+
+        <button type="reset" id="clear">Clear filters</button>
+      </form>
+      <p id="count" role="status"></p>
+    </section>
+
+    <section class="map-area" aria-label="Map of river gauges">
+      <div
+        id="map"
+        data-tile-url="{{ tiles.url }}"
+        data-tile-credit="{{ tiles.credit }}"
+        data-tile-max-zoom="{{ tiles.max_zoom }}"
+      ></div>
+      <div id="message" class="message" role="status">
+        <p id="message-text">Loading gauges…</p>
+        <button type="button" id="retry" hidden>Try again</button>
+      </div>
+    </section>
+
+    <section class="legend-panel">
+      <h2>Change over 3 hours</h2>
+      <ul id="legend" class="legend"></ul>
+      <p class="hint">
+        These are this project's own thresholds, not official flood levels.
+      </p>
+    </section>
+  </main>
+
+  <noscript>
+    <p class="notice">This map needs JavaScript to run.</p>
+  </noscript>
+</body>
+</html>
