@@ -67,7 +67,15 @@ export function createGaugeMap(element, { onTileError, onSelect }) {
     }
   }
 
-  return { show };
+  // Move to a gauge and open its popup. It must already be on the map.
+  function focusOn(gaugeId) {
+    const marker = markers.get(gaugeId);
+    const zoom = Math.max(map.getZoom(), 9);
+    map.setView(marker.getLatLng(), zoom, { animate: false });
+    marker.openPopup();
+  }
+
+  return { show, focusOn };
 }
 
 function updateMarker(marker, gauge) {

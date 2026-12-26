@@ -92,17 +92,23 @@ main {
   order: 2;
 }
 
+.rising-panel {
+  order: 3;
+}
+
 .legend-panel {
   order: 4;
 }
 
 .filter-panel,
 .legend-panel,
+.rising-panel,
 .details {
   padding: 1rem;
 }
 
-.legend-panel h2 {
+.legend-panel h2,
+.rising-panel h2 {
   margin: 0 0 0.5rem;
   font-size: 1rem;
 }
@@ -161,6 +167,38 @@ button {
 .hint {
   color: var(--muted);
   font-size: 0.85rem;
+}
+
+#rising {
+  display: grid;
+  gap: 0.4rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+#rising button {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  width: 100%;
+  padding: 0.4rem 0.6rem;
+  border-color: var(--line);
+  font-size: 0.85rem;
+  line-height: 1.3;
+  text-align: left;
+}
+
+#rising button:hover {
+  background: var(--panel);
+}
+
+#rising span {
+  flex: 1;
+}
+
+#rising strong {
+  white-space: nowrap;
 }
 
 .details {

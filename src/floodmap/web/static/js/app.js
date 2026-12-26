@@ -4,6 +4,7 @@ import { fetchMapData } from "./api.js";
 import { openDetails, refreshDetails } from "./details.js";
 import { formatTime } from "./format.js";
 import { createGaugeMap } from "./map.js";
+import { showRising } from "./rising.js";
 import { STATUSES, statusIcon } from "./status.js";
 
 const REFRESH_MS = 5 * 60 * 1000;
@@ -42,6 +43,7 @@ async function load() {
         : "";
     fillCounties();
     render();
+    showRising(data.rising, chooseRising);
     refreshDetails();
   } catch (error) {
     console.error(error);
@@ -79,6 +81,16 @@ function render() {
   } else {
     showMessage("");
   }
+}
+
+function chooseRising(id) {
+  // The list covers the whole state, so a filter may be hiding this gauge.
+  if (!shownGauges().some((gauge) => gauge.id === id)) {
+    countySelect.value = "";
+    statusSelect.value = "";
+    render();
+  }
+  gaugeMap.focusOn(id);
 }
 
 function fillCounties() {

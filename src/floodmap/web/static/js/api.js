@@ -13,11 +13,12 @@ async function getJson(url) {
 }
 
 export async function fetchMapData() {
-  const [{ gauges }, health] = await Promise.all([
+  const [{ gauges }, rising, health] = await Promise.all([
     getJson("/api/gauges"),
+    getJson("/api/rising?limit=10"),
     getJson("/api/health"),
   ]);
-  return { gauges, health };
+  return { gauges, rising: rising.gauges, health };
 }
 
 export function fetchReadings(gaugeId, hours) {

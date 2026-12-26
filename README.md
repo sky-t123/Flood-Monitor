@@ -4,13 +4,13 @@ A web app that will collect USGS river levels across Alabama and map how fast ea
 
 > Unofficial student project using provisional USGS data. Not for safety decisions. For flood warnings, visit [weather.gov](https://www.weather.gov).
 
-**Status:** in development. The app loads the last 7 days of Alabama readings from USGS into SQLite and adds new ones every 15 minutes. It works out whether each gauge is rising, steady or falling, and shows them on an interactive map with county and status filters. The water level chart and the fastest-rising list are not built yet.
+**Status:** in development. The app loads the last 7 days of Alabama readings from USGS into SQLite and adds new ones every 15 minutes. It works out whether each gauge is rising, steady or falling, and shows them on an interactive map with filters, 7-day water level charts and a list of the fastest-rising gauges. Docker and the public demo are not ready yet.
 
 **Live demo:** not deployed yet
 
 **Screenshot:** coming soon
 
-**Tools used so far:** Python, Flask, SQLite, JavaScript, Leaflet, Requests, pytest, GitHub Actions
+**Tools used so far:** Python, Flask, SQLite, JavaScript, Leaflet, Chart.js, Requests, pytest, GitHub Actions
 
 ## Architecture
 
@@ -86,7 +86,9 @@ A status is `rising_quickly`, `rising`, `steady`, `falling` or `no_recent_data`.
 - **Old data is reported, not treated as a crash.** The health endpoint returns 200 with `"status": "stale"`, so a hosting service does not restart a working website.
 - **The browser does the filtering.** The page loads all the gauges once (about 200), so filters respond instantly. With many thousands of gauges, the server should filter instead, which the API already supports.
 - **Shape and color both show status.** Each status has its own shape, so the map does not depend on telling colors apart.
-- **Leaflet is stored in the project.** The site does not depend on a CDN. The cost is updating it by hand.
+- **Charts show gaps as gaps.** The line breaks when readings are more than 2 hours apart, instead of suggesting levels nobody measured. The scale fits each gauge's own range, because some gauges read above 500 feet and a real rise would be invisible on a scale from zero.
+- **A chart's readings load when its gauge is selected.** This keeps the map quick to open. The cost is a short wait for each chart.
+- **Leaflet and Chart.js are stored in the project.** The site does not depend on a CDN. The cost is updating them by hand.
 - **Map tiles come from the USGS National Map.** They are public domain, need no key, and show rivers clearly. The address is in one config file, and the gauges still work if the tiles fail.
 - **Trend settings live in one file.** See [`config.py`](src/floodmap/config.py). The thresholds are this project's own, not official flood levels.
 
@@ -95,9 +97,10 @@ A status is `rising_quickly`, `rising`, `steady`, `falling` or `no_recent_data`.
 - USGS marks recent readings as provisional and may revise them.
 - Outages longer than 7 days leave a gap in the stored data.
 - Readings are deleted after 30 days.
+- The browser code is checked by hand, not by automated tests.
 - A rise is not always caused by rain. Tides affect gauges near the coast, and dam releases affect gauges downstream.
 - Water levels are measured from each gauge's own reference point, so levels at two gauges cannot be compared directly.
 
 ## Next steps
 
-Add a water level chart for each gauge and a list of the fastest-rising ones.
+Package the app with Docker and publish the demo.
