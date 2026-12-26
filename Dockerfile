@@ -6,9 +6,13 @@ ENV PYTHONUNBUFFERED=1 \
     GUNICORN_CMD_ARGS="--bind 0.0.0.0:8000 --workers 2 --threads 4 --access-logfile - --no-control-socket"
 
 WORKDIR /app
+# Installed first, so that changing the code does not reinstall them.
+COPY requirements.txt ./
+RUN pip install --no-cache-dir -r requirements.txt
+
 COPY pyproject.toml README.md start-both.sh ./
 COPY src ./src
-RUN pip install --no-cache-dir ".[server]" && rm -rf build
+RUN pip install --no-cache-dir --no-deps . && rm -rf build && pip check
 
 # Run as a regular user, who can write only to the data folder.
 RUN useradd --system app && mkdir /data && chown app /data

@@ -12,7 +12,8 @@ dependencies = ["flask>=3.1,<4", "requests>=2.32,<3"]
 
 [project.optional-dependencies]
 dev = ["pytest>=9,<10"]
-# Used in the Docker image. It does not run on Windows.
+# Used in the Docker image, which pins exact versions in requirements.txt.
+# Gunicorn does not run on Windows.
 server = ["gunicorn>=27,<28"]
 
 [tool.setuptools.packages.find]
