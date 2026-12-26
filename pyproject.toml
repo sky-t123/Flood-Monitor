@@ -7,6 +7,7 @@ name = "floodmap"
 version = "0.1.0"
 description = "Collects USGS river levels in Alabama and maps how fast they are changing."
 readme = "README.md"
+license = "MIT"
 requires-python = ">=3.13"
 dependencies = ["flask>=3.1,<4", "requests>=2.32,<3"]
 
