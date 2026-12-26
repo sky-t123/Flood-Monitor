@@ -4,25 +4,39 @@ A web app that will collect USGS river levels across Alabama and map how fast ea
 
 > Unofficial student project using provisional USGS data. Not for safety decisions. For flood warnings, visit [weather.gov](https://www.weather.gov).
 
-**Status:** in development. The app loads the last 7 days of Alabama readings from USGS into SQLite and adds new ones every 15 minutes. It works out whether each gauge is rising, steady or falling, and shows them on an interactive map with filters, 7-day water level charts and a list of the fastest-rising gauges. Docker and the public demo are not ready yet.
+**Status:** in development. The app loads the last 7 days of Alabama readings from USGS into SQLite and adds new ones every 15 minutes. It works out whether each gauge is rising, steady or falling, and shows them on an interactive map with filters, 7-day water level charts and a list of the fastest-rising gauges. It runs with one Docker command. The public demo is not online yet.
 
 **Live demo:** not deployed yet
 
 **Screenshot:** coming soon
 
-**Tools used so far:** Python, Flask, SQLite, JavaScript, Leaflet, Chart.js, Requests, pytest, GitHub Actions
+**Tools used so far:** Python, Flask, SQLite, JavaScript, Leaflet, Chart.js, Requests, Gunicorn, Docker, pytest, GitHub Actions
 
 ## Architecture
 
 To be added as the parts are built.
 
-## Setup
+## Run it with Docker
 
-Requires Python 3.13 or newer.
+You need [Docker](https://docs.docker.com/get-started/get-docker/) with Compose.
 
 ```
 git clone https://github.com/sky-t123/Flood-Monitor.git
 cd Flood-Monitor
+docker compose up
+```
+
+Then open http://localhost:8000. The first run loads 7 days of readings, which takes about a minute. The database is kept in a Docker volume, so it survives restarts and rebuilds.
+
+Press Ctrl+C to stop. To also delete the stored readings, run `docker compose down --volumes`.
+
+A USGS API key is optional and raises the rate limit. To use one, [request a key](https://api.waterdata.usgs.gov/signup) and set the `USGS_API_KEY` environment variable before starting. Never commit it.
+
+## Set up for development
+
+Requires Python 3.13 or newer. In the project folder:
+
+```
 python -m venv .venv
 ```
 
@@ -52,8 +66,6 @@ In a second terminal, start the website, then open http://127.0.0.1:5000:
 flask --app floodmap.web.app run
 ```
 
-A USGS API key is optional and raises the rate limit. To use one, [request a key](https://api.waterdata.usgs.gov/signup) and set the `USGS_API_KEY` environment variable. Never commit it.
-
 ## API
 
 | Endpoint | Returns |
@@ -78,7 +90,7 @@ A status is `rising_quickly`, `rising`, `steady`, `falling` or `no_recent_data`.
 - **The database prevents duplicates.** A unique constraint on the time series and observation time makes imports safe to repeat, even if two overlap. If USGS revises a reading, the stored value is updated.
 - **Each run asks for what changed since the last successful run.** On an empty database, that means the last 7 days, so the first load and catching up after an outage use the same code.
 - **Each page is saved in its own transaction.** A page is stored completely or not at all, and an interrupted load keeps the pages it finished. If USGS is unavailable, stored data stays as it was and the failure is recorded.
-- **The collector is a separate process from the website.** A slow USGS request cannot hold up a visitor. The cost is having two processes to run.
+- **The collector is a separate process from the website.** A slow USGS request cannot hold up a visitor. The cost is having two processes to run, which Docker Compose handles.
 - **Times are stored as whole UTC seconds.** This makes "three hours earlier" simple subtraction. The cost is that raw rows are harder to read by eye.
 - **SQL finds the readings and Python judges them.** One query pairs each gauge's latest reading with the one closest to 3 hours earlier. A small function then turns the change into a status, which keeps the rules easy to test.
 - **A gap means no trend.** The earlier reading must be within 30 minutes of the 3-hour mark. Otherwise the gauge shows no recent data instead of a misleading change.
@@ -90,6 +102,7 @@ A status is `rising_quickly`, `rising`, `steady`, `falling` or `no_recent_data`.
 - **A chart's readings load when its gauge is selected.** This keeps the map quick to open. The cost is a short wait for each chart.
 - **Leaflet and Chart.js are stored in the project.** The site does not depend on a CDN. The cost is updating them by hand.
 - **Map tiles come from the USGS National Map.** They are public domain, need no key, and show rivers clearly. The address is in one config file, and the gauges still work if the tiles fail.
+- **One image, two containers.** The website and collector run from the same image but fail and restart separately. They share a database file, so both must run on the same machine.
 - **Trend settings live in one file.** See [`config.py`](src/floodmap/config.py). The thresholds are this project's own, not official flood levels.
 
 ## Known limits
@@ -103,4 +116,4 @@ A status is `rising_quickly`, `rising`, `steady`, `falling` or `no_recent_data`.
 
 ## Next steps
 
-Package the app with Docker and publish the demo.
+Publish the demo.

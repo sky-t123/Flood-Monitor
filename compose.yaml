@@ -1,0 +1,35 @@
+# Runs the website and the collector as separate containers that share one
+# database. If either one crashes, Docker restarts it without touching the
+# other.
+services:
+  web:
+    build: .
+    image: floodmap
+    ports:
+      # Only this computer can connect. Hosting the site needs its own setup.
+      - "127.0.0.1:8000:8000"
+    volumes:
+      - data:/data
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/health', timeout=3)"]
+      interval: 30s
+      timeout: 5s
+      start_period: 15s
+      start_interval: 1s
+
+  collector:
+    build: .
+    image: floodmap
+    command: ["python", "-m", "floodmap.scheduler"]
+    environment:
+      # Optional. Taken from your own environment, never stored here.
+      USGS_API_KEY: ${USGS_API_KEY:-}
+    volumes:
+      - data:/data
+    restart: unless-stopped
+    # Time for an import to finish before Docker stops it.
+    stop_grace_period: 1m
+
+volumes:
+  data:
