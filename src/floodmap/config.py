@@ -1,7 +1,7 @@
 """Project settings, kept in one place so they are easy to tune.
 
-The trend thresholds are this project's own choices. They are not official flood
-levels and must not be used to describe a river as flooding.
+The trend thresholds are this project's own choices. They are not official
+flood levels and must not be used to describe a river as flooding.
 """
 
 from datetime import timedelta
@@ -30,6 +30,9 @@ STATE_NAME: Final = "Alabama"
 GAGE_HEIGHT_CODE: Final = "00065"
 USGS_PAGE_SIZE: Final = 1000
 USGS_MAX_PAGES: Final = 100
+
+# Gauge IDs go in the URL, so this keeps it to a safe length.
+USGS_GAUGES_PER_REQUEST: Final = 75
 
 # Seconds to wait for a connection, then for each part of the response.
 USGS_TIMEOUT_SECONDS: Final = (5, 30)

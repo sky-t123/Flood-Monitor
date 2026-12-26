@@ -2,6 +2,7 @@
 
 import logging
 import math
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any
@@ -24,8 +25,32 @@ class Reading:
     longitude: float | None
 
 
+@dataclass(frozen=True, slots=True)
+class Gauge:
+    """A place where USGS measures water level."""
+
+    monitoring_location_id: str
+    name: str
+    county: str | None
+    site_type: str
+    latitude: float
+    longitude: float
+
+
 def parse_readings(payload: Any) -> list[Reading]:
-    """Parse one page of readings, skipping any malformed records.
+    """Parse one page of readings, skipping any malformed records."""
+    return _parse_features(payload, _parse_reading, "reading")
+
+
+def parse_gauges(payload: Any) -> list[Gauge]:
+    """Parse one page of gauge details, skipping any malformed records."""
+    return _parse_features(payload, _parse_gauge, "gauge")
+
+
+def _parse_features[T](
+    payload: Any, parse_one: Callable[[Any], T], kind: str
+) -> list[T]:
+    """Parse each record on a page.
 
     Raises UsgsResponseError if the page itself is malformed, or if it has
     records but none can be read, which suggests the format has changed.
@@ -36,21 +61,21 @@ def parse_readings(payload: Any) -> list[Reading]:
         raise UsgsResponseError("Expected a GeoJSON object with 'features'")
 
     features = payload["features"]
-    readings = []
+    parsed = []
     for feature in features:
         try:
-            readings.append(_parse_reading(feature))
+            parsed.append(parse_one(feature))
         except (KeyError, TypeError, ValueError) as error:
             record_id = feature.get("id") if isinstance(feature, dict) else None
             logger.warning(
-                "Skipping malformed reading %s: %r", record_id, error
+                "Skipping malformed %s %s: %r", kind, record_id, error
             )
 
-    if features and not readings:
+    if features and not parsed:
         raise UsgsResponseError(
-            f"None of the {len(features)} readings could be parsed"
+            f"None of the {len(features)} {kind} records could be parsed"
         )
-    return readings
+    return parsed
 
 
 def _parse_reading(feature: Any) -> Reading:
@@ -68,6 +93,21 @@ def _parse_reading(feature: Any) -> Reading:
         observed_at=_parse_time(properties["time"]),
         level_ft=_parse_level(properties["value"]),
         approval_status=_required_text(properties, "approval_status"),
+        latitude=latitude,
+        longitude=longitude,
+    )
+
+
+def _parse_gauge(feature: Any) -> Gauge:
+    properties = feature["properties"]
+    latitude, longitude = _parse_coordinates(feature["geometry"])
+    if latitude is None or longitude is None:
+        raise ValueError("gauge has no coordinates")
+    return Gauge(
+        monitoring_location_id=_required_text(feature, "id"),
+        name=_required_text(properties, "monitoring_location_name"),
+        county=properties.get("county_name") or None,
+        site_type=_required_text(properties, "site_type"),
         latitude=latitude,
         longitude=longitude,
     )

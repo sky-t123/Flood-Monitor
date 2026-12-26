@@ -1,58 +1,17 @@
 """Client tests. A fake session stands in for the network."""
 
-import json
 import logging
 from datetime import UTC, datetime, timedelta
 from email.utils import format_datetime
-from typing import Any
 
 import pytest
 import requests
 
+from fakes import EMPTY_PAGE, make_client, reply
 from floodmap import config
 from floodmap.ingest import fetch_latest_readings
 from floodmap.usgs.client import UsgsClient
 from floodmap.usgs.errors import UsgsRequestError, UsgsResponseError
-
-EMPTY_PAGE = {"features": [], "links": []}
-
-
-def reply(
-    body: Any = EMPTY_PAGE,
-    status: int = 200,
-    headers: dict[str, str] | None = None,
-) -> requests.Response:
-    response = requests.Response()
-    response.status_code = status
-    response.headers.update(headers or {})
-    text = body if isinstance(body, str) else json.dumps(body)
-    response._content = text.encode()
-    return response
-
-
-class FakeSession:
-    """Gives out prepared results in order and records each request."""
-
-    def __init__(self, *results: requests.Response | Exception) -> None:
-        self._results = list(results)
-        self.calls: list[dict[str, Any]] = []
-
-    def get(self, url: str, **options: Any) -> requests.Response:
-        self.calls.append({"url": url, **options})
-        result = self._results.pop(0)
-        if isinstance(result, Exception):
-            raise result
-        return result
-
-
-def make_client(
-    *results: requests.Response | Exception, api_key: str | None = None
-) -> tuple[UsgsClient, FakeSession, list[float]]:
-    session = FakeSession(*results)
-    waits: list[float] = []
-    client = UsgsClient(api_key=api_key, session=session, sleep=waits.append)
-    return client, session, waits
-
 
 def test_follows_next_link_and_combines_pages(load_fixture) -> None:
     first = load_fixture("latest_page_1.json")
@@ -228,3 +187,20 @@ def test_warns_when_few_requests_are_left(caplog) -> None:
         list(client.latest_pages())
 
     assert "Only 5 USGS requests left" in caplog.text
+
+
+def test_gauge_details_are_requested_in_batches(monkeypatch) -> None:
+    monkeypatch.setattr(config, "USGS_GAUGES_PER_REQUEST", 2)
+    client, session, _ = make_client(reply(), reply())
+
+    list(client.gauge_pages(["USGS-1", "USGS-2", "USGS-3"]))
+
+    requested = [call["params"]["id"] for call in session.calls]
+    assert requested == ["USGS-1,USGS-2", "USGS-3"]
+
+
+def test_no_gauges_means_no_request() -> None:
+    client, session, _ = make_client()
+
+    assert list(client.gauge_pages([])) == []
+    assert session.calls == []

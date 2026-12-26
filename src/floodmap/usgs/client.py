@@ -7,9 +7,10 @@ leaves making sense of it to the parser.
 import logging
 import os
 import time
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterable, Iterator
 from datetime import UTC, datetime
 from email.utils import parsedate_to_datetime
+from itertools import batched
 from typing import Any
 
 import requests
@@ -62,6 +63,18 @@ class UsgsClient:
                 "limit": config.USGS_PAGE_SIZE,
             },
         )
+
+    def gauge_pages(self, gauge_ids: Iterable[str]) -> Iterator[Any]:
+        """Yield pages of details for these gauges, many per request."""
+        for batch in batched(gauge_ids, config.USGS_GAUGES_PER_REQUEST):
+            yield from self._pages(
+                f"{config.USGS_BASE_URL}/monitoring-locations/items",
+                {
+                    "f": "json",
+                    "id": ",".join(batch),
+                    "limit": config.USGS_PAGE_SIZE,
+                },
+            )
 
     def _pages(self, url: str, params: dict[str, Any]) -> Iterator[Any]:
         next_url: str | None = url

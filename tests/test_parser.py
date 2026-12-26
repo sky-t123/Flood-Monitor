@@ -6,7 +6,7 @@ from datetime import UTC, datetime
 import pytest
 
 from floodmap.usgs.errors import UsgsResponseError
-from floodmap.usgs.parser import Reading, parse_readings
+from floodmap.usgs.parser import Gauge, Reading, parse_gauges, parse_readings
 
 
 @pytest.fixture
@@ -100,3 +100,31 @@ def test_error_when_every_record_is_malformed() -> None:
 
 def test_empty_page_has_no_readings() -> None:
     assert parse_readings({"features": []}) == []
+
+
+def test_gauge_details(load_fixture) -> None:
+    gauges = parse_gauges(load_fixture("gauges.json"))
+
+    assert len(gauges) == 3
+    assert gauges[2] == Gauge(
+        monitoring_location_id="USGS-02419000",
+        name="UPHAPEE CREEK NEAR TUSKEGEE AL",
+        county="Macon County",
+        site_type="Stream",
+        latitude=32.47684012572784,
+        longitude=-85.69495709489374,
+    )
+
+
+def test_gauge_without_a_county_is_kept(load_fixture) -> None:
+    page = load_fixture("gauges.json")
+    page["features"][0]["properties"]["county_name"] = None
+
+    assert parse_gauges(page)[0].county is None
+
+
+def test_gauge_without_a_location_is_skipped(load_fixture) -> None:
+    page = load_fixture("gauges.json")
+    page["features"][0]["geometry"] = None
+
+    assert len(parse_gauges(page)) == 2
