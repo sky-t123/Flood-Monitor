@@ -4,13 +4,13 @@ A web app that will collect USGS river levels across Alabama and map how fast ea
 
 > Unofficial student project using provisional USGS data. Not for safety decisions. For flood warnings, visit [weather.gov](https://www.weather.gov).
 
-**Status:** in development. The app loads the last 7 days of Alabama readings from USGS into SQLite and adds new ones every 15 minutes. It works out whether each gauge is rising, steady or falling, and serves the results as JSON. The map is not built yet.
+**Status:** in development. The app loads the last 7 days of Alabama readings from USGS into SQLite and adds new ones every 15 minutes. It works out whether each gauge is rising, steady or falling, and shows them on an interactive map with county and status filters. The water level chart and the fastest-rising list are not built yet.
 
 **Live demo:** not deployed yet
 
-**Screenshot:** coming with the map
+**Screenshot:** coming soon
 
-**Tools used so far:** Python, Flask, SQLite, Requests, pytest, GitHub Actions
+**Tools used so far:** Python, Flask, SQLite, JavaScript, Leaflet, Requests, pytest, GitHub Actions
 
 ## Architecture
 
@@ -46,7 +46,7 @@ python -m floodmap.scheduler
 
 The first run loads the last 7 days. Readings are saved in `data/floodmap.db`, or wherever the `FLOODMAP_DATABASE` environment variable points.
 
-In a second terminal, start the API at http://127.0.0.1:5000:
+In a second terminal, start the website, then open http://127.0.0.1:5000:
 
 ```
 flask --app floodmap.web.app run
@@ -84,6 +84,10 @@ A status is `rising_quickly`, `rising`, `steady`, `falling` or `no_recent_data`.
 - **A gap means no trend.** The earlier reading must be within 30 minutes of the 3-hour mark. Otherwise the gauge shows no recent data instead of a misleading change.
 - **The API only reads the database.** It never calls USGS, so pages stay fast and stored data stays available when USGS is down. The cost is that data can be about 15 minutes behind.
 - **Old data is reported, not treated as a crash.** The health endpoint returns 200 with `"status": "stale"`, so a hosting service does not restart a working website.
+- **The browser does the filtering.** The page loads all the gauges once (about 200), so filters respond instantly. With many thousands of gauges, the server should filter instead, which the API already supports.
+- **Shape and color both show status.** Each status has its own shape, so the map does not depend on telling colors apart.
+- **Leaflet is stored in the project.** The site does not depend on a CDN. The cost is updating it by hand.
+- **Map tiles come from the USGS National Map.** They are public domain, need no key, and show rivers clearly. The address is in one config file, and the gauges still work if the tiles fail.
 - **Trend settings live in one file.** See [`config.py`](src/floodmap/config.py). The thresholds are this project's own, not official flood levels.
 
 ## Known limits
@@ -96,4 +100,4 @@ A status is `rising_quickly`, `rising`, `steady`, `falling` or `no_recent_data`.
 
 ## Next steps
 
-Package the app with Docker, then build the map.
+Add a water level chart for each gauge and a list of the fastest-rising ones.
