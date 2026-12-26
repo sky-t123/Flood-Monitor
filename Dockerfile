@@ -3,7 +3,7 @@ FROM python:3.13-slim
 # Show log messages right away instead of holding them in a buffer.
 ENV PYTHONUNBUFFERED=1 \
     FLOODMAP_DATABASE=/data/floodmap.db \
-    GUNICORN_CMD_ARGS="--bind 0.0.0.0:8000 --workers 2 --access-logfile - --no-control-socket"
+    GUNICORN_CMD_ARGS="--bind 0.0.0.0:8000 --workers 2 --threads 4 --access-logfile - --no-control-socket"
 
 WORKDIR /app
 COPY pyproject.toml README.md start-both.sh ./
