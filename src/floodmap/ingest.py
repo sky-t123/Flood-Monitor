@@ -2,9 +2,10 @@
 
 import logging
 import sqlite3
-from collections.abc import Collection
+from collections.abc import Callable, Collection, Iterator
 from datetime import UTC, datetime
 
+from floodmap import config
 from floodmap.db import repository
 from floodmap.db.repository import SaveCounts
 from floodmap.usgs.client import UsgsClient
@@ -19,22 +20,45 @@ from floodmap.usgs.parser import (
 logger = logging.getLogger(__name__)
 
 
-def run_import(connection: sqlite3.Connection, client: UsgsClient) -> bool:
-    """Import the latest readings and record the run. Safe to repeat.
+def utc_now() -> datetime:
+    return datetime.now(UTC)
 
-    Returns False if USGS could not be used, leaving stored data untouched.
-    Any other error is recorded and then raised, since it is likely a bug.
+
+def run_import(
+    connection: sqlite3.Connection,
+    client: UsgsClient,
+    clock: Callable[[], datetime] = utc_now,
+) -> bool:
+    """Import everything new since the last successful run. Safe to repeat.
+
+    Returns False if USGS could not be used. Any other error is recorded and
+    then raised, since it is likely a bug. Either way, pages already saved
+    are kept, and the next run asks for the missing ones again.
     """
+    started_at = clock()
+    oldest_kept = started_at - config.KEEP_READINGS_FOR
+    last_success = repository.last_success_started_at(connection)
     with connection:
-        run_id = repository.start_run(connection, datetime.now(UTC))
+        run_id = repository.start_run(connection, started_at)
+
+    added = revised = 0
     try:
-        counts = _import_latest(connection, client)
+        for readings in _fetch_batches(client, started_at, last_success):
+            recent = [r for r in readings if r.observed_at >= oldest_kept]
+            counts = _save_batch(connection, client, recent)
+            added += counts.added
+            revised += counts.revised
+        with connection:
+            deleted = repository.delete_readings_before(
+                connection, oldest_kept
+            )
     except Exception as error:
         with connection:
             repository.finish_run(
                 connection,
                 run_id,
-                datetime.now(UTC),
+                clock(),
+                SaveCounts(added, revised),
                 error=f"{type(error).__name__}: {error}",
             )
         if isinstance(error, UsgsError):
@@ -43,24 +67,25 @@ def run_import(connection: sqlite3.Connection, client: UsgsClient) -> bool:
         raise
 
     with connection:
-        repository.finish_run(connection, run_id, datetime.now(UTC), counts)
+        repository.finish_run(
+            connection, run_id, clock(), SaveCounts(added, revised)
+        )
     logger.info(
-        "Import added %d readings and revised %d",
-        counts.added,
-        counts.revised,
+        "Import added %d readings, revised %d, and deleted %d old ones",
+        added,
+        revised,
+        deleted,
     )
     return True
 
 
 def fetch_latest_readings(client: UsgsClient) -> list[Reading]:
     """Fetch and parse the latest reading from every time series."""
-    readings = [
+    return [
         reading
         for page in client.latest_pages()
         for reading in parse_readings(page)
     ]
-    logger.info("Fetched %d latest readings", len(readings))
-    return readings
 
 
 def fetch_gauges(
@@ -74,12 +99,32 @@ def fetch_gauges(
     ]
 
 
-def _import_latest(
-    connection: sqlite3.Connection, client: UsgsClient
+def _fetch_batches(
+    client: UsgsClient, now: datetime, last_success: datetime | None
+) -> Iterator[list[Reading]]:
+    """Yield readings a page at a time, to limit memory use."""
+    # This includes gauges that have been quiet for longer than the history
+    # period, so the map can show them as having no recent data.
+    yield fetch_latest_readings(client)
+
+    # The latest readings alone are not enough. Many gauges send several
+    # readings at once, and only the newest of them would appear above.
+    changed_since = None
+    if last_success is not None:
+        changed_since = last_success - config.CHANGES_OVERLAP
+    for page in client.history_pages(
+        now - config.HISTORY_PERIOD, changed_since
+    ):
+        yield parse_readings(page)
+
+
+def _save_batch(
+    connection: sqlite3.Connection,
+    client: UsgsClient,
+    readings: list[Reading],
 ) -> SaveCounts:
     # Finish every request before writing, so the database is never locked
     # while waiting on the network.
-    readings = fetch_latest_readings(client)
     known = repository.known_gauge_ids(connection)
     new_gauges = _fetch_new_gauges(client, readings, known)
 

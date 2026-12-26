@@ -8,7 +8,7 @@ if something fails, none of them.
 import sqlite3
 from collections.abc import Sequence
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import UTC, datetime
 from importlib import resources
 from pathlib import Path
 
@@ -114,6 +114,30 @@ def save_readings(
     ).rowcount
     # rowcount is -1 when there was nothing to run.
     return SaveCounts(added=max(added, 0), revised=max(revised, 0))
+
+
+def delete_readings_before(
+    connection: sqlite3.Connection, time: datetime
+) -> int:
+    """Delete readings observed before a time and return how many."""
+    return connection.execute(
+        "DELETE FROM readings WHERE observed_at < ?", (to_timestamp(time),)
+    ).rowcount
+
+
+def last_success_started_at(
+    connection: sqlite3.Connection,
+) -> datetime | None:
+    """Return when the latest successful import began, if there was one."""
+    row = connection.execute(
+        """
+        SELECT MAX(started_at) AS started_at FROM ingestion_runs
+        WHERE finished_at IS NOT NULL AND error IS NULL
+        """
+    ).fetchone()
+    if row["started_at"] is None:
+        return None
+    return datetime.fromtimestamp(row["started_at"], UTC)
 
 
 def start_run(connection: sqlite3.Connection, started_at: datetime) -> int:

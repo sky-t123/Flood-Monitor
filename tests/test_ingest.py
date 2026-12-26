@@ -2,13 +2,22 @@
 
 import copy
 import sqlite3
+from datetime import UTC, datetime, timedelta
 
 import pytest
 import requests
 
 from fakes import make_client, reply
+from floodmap import config
 from floodmap.db import repository
-from floodmap.ingest import run_import
+from floodmap.ingest import run_import as run_import_at
+
+# Just after the saved responses, so they count as recent.
+NOW = datetime(2026, 12, 26, 1, 0, tzinfo=UTC)
+
+
+def run_import(connection, client, now: datetime = NOW) -> bool:
+    return run_import_at(connection, client, clock=lambda: now)
 
 
 @pytest.fixture
@@ -61,7 +70,7 @@ def level_of(connection, gauge_id: str) -> float | None:
 
 
 def test_first_import_saves_everything(connection, latest, gauges) -> None:
-    client, _, _ = make_client(reply(latest), reply(gauges))
+    client, _, _ = make_client(reply(latest), reply(gauges), reply())
 
     assert run_import(connection, client) is True
 
@@ -78,7 +87,7 @@ def test_importing_twice_adds_no_duplicates(
     connection, latest, gauges
 ) -> None:
     client, session, _ = make_client(
-        reply(latest), reply(gauges), reply(latest)
+        reply(latest), reply(gauges), reply(), reply(latest), reply(latest)
     )
 
     run_import(connection, client)
@@ -89,7 +98,7 @@ def test_importing_twice_adds_no_duplicates(
     run = last_run(connection)
     assert (run["rows_added"], run["rows_revised"]) == (0, 0)
     # The gauges were already known, so their details were not refetched.
-    assert len(session.calls) == 3
+    assert len(session.calls) == 5
 
 
 @pytest.mark.parametrize("new_value", ["2.35", None])
@@ -100,7 +109,9 @@ def test_revised_reading_replaces_old_value(
     for feature in revised["features"]:
         if feature["properties"]["monitoring_location_id"] == "USGS-02419000":
             feature["properties"]["value"] = new_value
-    client, _, _ = make_client(reply(latest), reply(gauges), reply(revised))
+    client, _, _ = make_client(
+        reply(latest), reply(gauges), reply(), reply(revised), reply()
+    )
 
     run_import(connection, client)
     run_import(connection, client)
@@ -125,7 +136,9 @@ def test_revised_reading_replaces_old_value(
 def test_usgs_failure_keeps_existing_data(
     connection, latest, gauges, failures
 ) -> None:
-    client, _, _ = make_client(reply(latest), reply(gauges), *failures)
+    client, _, _ = make_client(
+        reply(latest), reply(gauges), reply(), *failures
+    )
     run_import(connection, client)
     before = stored_readings(connection)
 
@@ -145,7 +158,12 @@ def test_new_gauge_without_details_does_not_block_others(
     newcomer["properties"]["time_series_id"] = "new-series"
     later = {**latest, "features": [*latest["features"], newcomer]}
     client, _, _ = make_client(
-        reply(latest), reply(gauges), reply(later), reply(status=400)
+        reply(latest),
+        reply(gauges),
+        reply(),
+        reply(later),
+        reply(status=400),
+        reply(),
     )
     run_import(connection, client)
 
@@ -162,7 +180,7 @@ def test_first_import_fails_without_gauge_details(connection, latest) -> None:
     assert stored_readings(connection) == []
 
 
-def test_save_error_undoes_the_whole_import(
+def test_save_error_undoes_the_whole_batch(
     connection, latest, gauges, monkeypatch
 ) -> None:
     def fail(*_):
@@ -177,3 +195,74 @@ def test_save_error_undoes_the_whole_import(
     # The gauges were saved first, then undone along with the rest.
     assert repository.known_gauge_ids(connection) == set()
     assert "disk full" in last_run(connection)["error"]
+
+
+def test_first_run_backfills_then_later_runs_ask_for_changes(
+    connection, latest, gauges
+) -> None:
+    client, session, _ = make_client(
+        reply(latest), reply(gauges), reply(), reply(latest), reply()
+    )
+
+    run_import(connection, client)
+    run_import(connection, client, NOW + timedelta(minutes=15))
+
+    backfill, update = session.calls[2]["params"], session.calls[4]["params"]
+    assert backfill["datetime"] == "2026-12-19T01:00:00Z/.."
+    assert "last_modified" not in backfill
+    # One hour before the first run began.
+    assert update["last_modified"] == "2026-12-26T00:00:00Z/.."
+
+
+def test_history_adds_readings_the_latest_request_misses(
+    connection, latest, gauges
+) -> None:
+    earlier = copy.deepcopy(latest)
+    for feature in earlier["features"]:
+        feature["properties"]["time"] = "2026-12-25T23:45:00+00:00"
+    client, _, _ = make_client(reply(latest), reply(gauges), reply(earlier))
+
+    run_import(connection, client)
+
+    assert len(stored_readings(connection)) == 8
+
+
+def test_interrupted_backfill_keeps_progress_and_starts_over(
+    connection, latest, gauges
+) -> None:
+    url = f"{config.USGS_BASE_URL}/continuous/items?cursor=2"
+    first_page = copy.deepcopy(latest)
+    first_page["links"] = [{"rel": "next", "href": url}]
+    for feature in first_page["features"]:
+        feature["properties"]["time"] = "2026-12-20T00:00:00+00:00"
+    client, session, _ = make_client(
+        reply(latest),
+        reply(gauges),
+        reply(first_page),
+        reply(status=400),
+        reply(latest),
+        reply(),
+    )
+
+    assert run_import(connection, client) is False
+    assert len(stored_readings(connection)) == 8
+    assert last_run(connection)["rows_added"] == 8
+
+    assert run_import(connection, client) is True
+    # Still a full backfill, because no run had succeeded.
+    assert "last_modified" not in session.calls[-1]["params"]
+
+
+def test_old_readings_are_deleted_and_not_added_back(
+    connection, latest, gauges
+) -> None:
+    client, _, _ = make_client(
+        reply(latest), reply(gauges), reply(), reply(latest), reply()
+    )
+    run_import(connection, client)
+
+    much_later = NOW + config.KEEP_READINGS_FOR + timedelta(days=1)
+    assert run_import(connection, client, much_later) is True
+
+    assert stored_readings(connection) == []
+    assert last_run(connection)["rows_added"] == 0
