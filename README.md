@@ -4,13 +4,13 @@ A web app that will collect USGS river levels across Alabama and map how fast ea
 
 > Unofficial student project using provisional USGS data. Not for safety decisions. For flood warnings, visit [weather.gov](https://www.weather.gov).
 
-**Status:** in development. The app loads the last 7 days of Alabama readings from USGS into SQLite and adds new ones every 15 minutes. It can work out whether each gauge is rising, steady or falling. The API and the map are not built yet.
+**Status:** in development. The app loads the last 7 days of Alabama readings from USGS into SQLite and adds new ones every 15 minutes. It works out whether each gauge is rising, steady or falling, and serves the results as JSON. The map is not built yet.
 
 **Live demo:** not deployed yet
 
 **Screenshot:** coming with the map
 
-**Tools used so far:** Python, SQLite, Requests, pytest, GitHub Actions
+**Tools used so far:** Python, Flask, SQLite, Requests, pytest, GitHub Actions
 
 ## Architecture
 
@@ -46,7 +46,28 @@ python -m floodmap.scheduler
 
 The first run loads the last 7 days. Readings are saved in `data/floodmap.db`, or wherever the `FLOODMAP_DATABASE` environment variable points.
 
+In a second terminal, start the API at http://127.0.0.1:5000:
+
+```
+flask --app floodmap.web.app run
+```
+
 A USGS API key is optional and raises the rate limit. To use one, [request a key](https://api.waterdata.usgs.gov/signup) and set the `USGS_API_KEY` environment variable. Never commit it.
+
+## API
+
+| Endpoint | Returns |
+|---|---|
+| `GET /api/gauges?county=&status=` | Active gauges with their level, 3-hour change and status |
+| `GET /api/gauges/<id>/readings?hours=168` | One gauge's readings, oldest first (1 to 168 hours) |
+| `GET /api/rising?limit=10` | The fastest-rising gauges (1 to 50) |
+| `GET /api/health` | Whether the data is current and when it was last updated |
+
+A status is `rising_quickly`, `rising`, `steady`, `falling` or `no_recent_data`. Times are in UTC. Errors look like this:
+
+```json
+{"error": {"status": 400, "message": "limit must be a whole number from 1 to 50."}}
+```
 
 ## Design decisions and tradeoffs
 
@@ -61,6 +82,8 @@ A USGS API key is optional and raises the rate limit. To use one, [request a key
 - **Times are stored as whole UTC seconds.** This makes "three hours earlier" simple subtraction. The cost is that raw rows are harder to read by eye.
 - **SQL finds the readings and Python judges them.** One query pairs each gauge's latest reading with the one closest to 3 hours earlier. A small function then turns the change into a status, which keeps the rules easy to test.
 - **A gap means no trend.** The earlier reading must be within 30 minutes of the 3-hour mark. Otherwise the gauge shows no recent data instead of a misleading change.
+- **The API only reads the database.** It never calls USGS, so pages stay fast and stored data stays available when USGS is down. The cost is that data can be about 15 minutes behind.
+- **Old data is reported, not treated as a crash.** The health endpoint returns 200 with `"status": "stale"`, so a hosting service does not restart a working website.
 - **Trend settings live in one file.** See [`config.py`](src/floodmap/config.py). The thresholds are this project's own, not official flood levels.
 
 ## Known limits
@@ -73,4 +96,4 @@ A USGS API key is optional and raises the rate limit. To use one, [request a key
 
 ## Next steps
 
-Build the JSON API.
+Package the app with Docker, then build the map.
