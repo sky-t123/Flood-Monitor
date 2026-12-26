@@ -24,3 +24,9 @@ venv/
 .idea/
 .DS_Store
 Thumbs.db
+
+# Settings for one computer only, such as extra trusted certificates
+.local/
+
+# The app's database folder
+data/

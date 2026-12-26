@@ -4,7 +4,7 @@ A web app that will collect USGS river levels across Alabama and map how fast ea
 
 > Unofficial student project using provisional USGS data. Not for safety decisions. For flood warnings, visit [weather.gov](https://www.weather.gov).
 
-**Status:** in development. The app can fetch Alabama's latest readings from USGS and store them in SQLite. The 7-day backfill, scheduled updates, the API and the map are not built yet.
+**Status:** in development. The app loads the last 7 days of Alabama readings from USGS into SQLite and adds new ones every 15 minutes. The API and the map are not built yet.
 
 **Live demo:** not deployed yet
 
@@ -38,6 +38,14 @@ python -m pip install -e ".[dev]"
 python -m pytest
 ```
 
+Start collecting readings (press Ctrl+C to stop):
+
+```
+python -m floodmap.scheduler
+```
+
+The first run loads the last 7 days. Readings are saved in `data/floodmap.db`, or wherever the `FLOODMAP_DATABASE` environment variable points.
+
 A USGS API key is optional and raises the rate limit. To use one, [request a key](https://api.waterdata.usgs.gov/signup) and set the `USGS_API_KEY` environment variable. Never commit it.
 
 ## Design decisions and tradeoffs
@@ -47,15 +55,19 @@ A USGS API key is optional and raises the rate limit. To use one, [request a key
 - **One bad record does not stop an update.** Malformed records are skipped and logged. If a whole response is unreadable, the update fails with a clear error.
 - **Retries are limited.** Temporary failures get up to four attempts with increasing waits. If USGS asks for a wait of more than a minute, the app stops instead of holding up the job.
 - **The database prevents duplicates.** A unique constraint on the time series and observation time makes imports safe to repeat, even if two overlap. If USGS revises a reading, the stored value is updated.
-- **Each import is all or nothing.** Data is fetched before anything is written, then saved in one transaction. If USGS is unavailable, the stored data stays as it was and the failure is recorded.
+- **Each run asks for what changed since the last successful run.** On an empty database, that means the last 7 days, so the first load and catching up after an outage use the same code.
+- **Each page is saved in its own transaction.** A page is stored completely or not at all, and an interrupted load keeps the pages it finished. If USGS is unavailable, stored data stays as it was and the failure is recorded.
+- **The collector is a separate process from the website.** A slow USGS request cannot hold up a visitor. The cost is having two processes to run.
 - **Times are stored as whole UTC seconds.** This makes "three hours earlier" simple subtraction. The cost is that raw rows are harder to read by eye.
 - **Trend settings live in one file.** See [`config.py`](src/floodmap/config.py). The thresholds are this project's own, not official flood levels.
 
 ## Known limits
 
 - USGS marks recent readings as provisional and may revise them.
+- Outages longer than 7 days leave a gap in the stored data.
+- Readings are deleted after 30 days.
 - Water levels are measured from each gauge's own reference point, so levels at two gauges cannot be compared directly.
 
 ## Next steps
 
-Load the last 7 days of readings, then collect new ones on a schedule.
+Calculate how fast each gauge is rising or falling.
