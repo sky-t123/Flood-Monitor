@@ -1,0 +1,8 @@
+# Leave everything out unless it is listed here, so that local databases,
+# certificates, and keys can never end up in the image.
+*
+!pyproject.toml
+!README.md
+!src
+**/__pycache__
+**/*.egg-info
