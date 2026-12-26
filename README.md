@@ -4,7 +4,7 @@ A web app that will collect USGS river levels across Alabama and map how fast ea
 
 > Unofficial student project using provisional USGS data. Not for safety decisions. For flood warnings, visit [weather.gov](https://www.weather.gov).
 
-**Status:** in development. The app loads the last 7 days of Alabama readings from USGS into SQLite and adds new ones every 15 minutes. The API and the map are not built yet.
+**Status:** in development. The app loads the last 7 days of Alabama readings from USGS into SQLite and adds new ones every 15 minutes. It can work out whether each gauge is rising, steady or falling. The API and the map are not built yet.
 
 **Live demo:** not deployed yet
 
@@ -59,6 +59,8 @@ A USGS API key is optional and raises the rate limit. To use one, [request a key
 - **Each page is saved in its own transaction.** A page is stored completely or not at all, and an interrupted load keeps the pages it finished. If USGS is unavailable, stored data stays as it was and the failure is recorded.
 - **The collector is a separate process from the website.** A slow USGS request cannot hold up a visitor. The cost is having two processes to run.
 - **Times are stored as whole UTC seconds.** This makes "three hours earlier" simple subtraction. The cost is that raw rows are harder to read by eye.
+- **SQL finds the readings and Python judges them.** One query pairs each gauge's latest reading with the one closest to 3 hours earlier. A small function then turns the change into a status, which keeps the rules easy to test.
+- **A gap means no trend.** The earlier reading must be within 30 minutes of the 3-hour mark. Otherwise the gauge shows no recent data instead of a misleading change.
 - **Trend settings live in one file.** See [`config.py`](src/floodmap/config.py). The thresholds are this project's own, not official flood levels.
 
 ## Known limits
@@ -66,8 +68,9 @@ A USGS API key is optional and raises the rate limit. To use one, [request a key
 - USGS marks recent readings as provisional and may revise them.
 - Outages longer than 7 days leave a gap in the stored data.
 - Readings are deleted after 30 days.
+- A rise is not always caused by rain. Tides affect gauges near the coast, and dam releases affect gauges downstream.
 - Water levels are measured from each gauge's own reference point, so levels at two gauges cannot be compared directly.
 
 ## Next steps
 
-Calculate how fast each gauge is rising or falling.
+Build the JSON API.
