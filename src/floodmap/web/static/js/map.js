@@ -19,7 +19,7 @@ const STACKING = {
   no_recent_data: -1000,
 };
 
-export function createGaugeMap(element, onTileError) {
+export function createGaugeMap(element, { onTileError, onSelect }) {
   const map = L.map(element, { minZoom: 5 }).fitBounds(ALABAMA);
   L.tileLayer(element.dataset.tileUrl, {
     attribution: element.dataset.tileCredit,
@@ -27,6 +27,17 @@ export function createGaugeMap(element, onTileError) {
   })
     .on("tileerror", onTileError)
     .addTo(map);
+
+  // The map shrinks when the chart opens. Tell Leaflet, then make sure an
+  // open popup still fits.
+  new ResizeObserver(() => {
+    map.invalidateSize({ animate: false });
+    for (const marker of markers.values()) {
+      if (marker.isPopupOpen()) {
+        marker.getPopup().update();
+      }
+    }
+  }).observe(element);
 
   const markers = new Map();
 
@@ -48,6 +59,7 @@ export function createGaugeMap(element, onTileError) {
         marker = L.marker([gauge.latitude, gauge.longitude], {
           icon: createIcon(gauge.status),
         }).bindPopup("");
+        marker.on("popupopen", () => onSelect(gauge.id));
         marker.addTo(map);
         markers.set(gauge.id, marker);
       }

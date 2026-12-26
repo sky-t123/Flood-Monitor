@@ -2,8 +2,10 @@
 
 // Nearly every gauge is in Central time, so all times use it. The zone is
 // always shown.
+const TIME_ZONE = "America/Chicago";
+
 const timeFormat = new Intl.DateTimeFormat("en-US", {
-  timeZone: "America/Chicago",
+  timeZone: TIME_ZONE,
   month: "short",
   day: "numeric",
   hour: "numeric",
@@ -11,8 +13,29 @@ const timeFormat = new Intl.DateTimeFormat("en-US", {
   timeZoneName: "short",
 });
 
-export function formatTime(isoTime) {
-  return isoTime ? timeFormat.format(new Date(isoTime)) : "not available";
+const dayFormat = new Intl.DateTimeFormat("en-US", {
+  timeZone: TIME_ZONE,
+  month: "short",
+  day: "numeric",
+});
+
+const hourFormat = new Intl.DateTimeFormat("en-US", {
+  timeZone: TIME_ZONE,
+  hour: "numeric",
+  hourCycle: "h23",
+});
+
+// Accepts API time text or a number of milliseconds.
+export function formatTime(time) {
+  return time ? timeFormat.format(new Date(time)) : "not available";
+}
+
+export function formatDay(milliseconds) {
+  return dayFormat.format(milliseconds);
+}
+
+export function isMidnight(milliseconds) {
+  return Number(hourFormat.format(milliseconds)) === 0;
 }
 
 export function formatLevel(feet) {

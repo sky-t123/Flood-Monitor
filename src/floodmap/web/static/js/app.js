@@ -1,6 +1,7 @@
 // Connects the data, filters, map, and messages on the page.
 
 import { fetchMapData } from "./api.js";
+import { openDetails, refreshDetails } from "./details.js";
 import { formatTime } from "./format.js";
 import { createGaugeMap } from "./map.js";
 import { STATUSES, statusIcon } from "./status.js";
@@ -17,9 +18,12 @@ let gauges = null; // null until the first successful load.
 let tilesFailed = false;
 let dataWarning = "";
 
-const gaugeMap = createGaugeMap(byId("map"), () => {
-  tilesFailed = true;
-  showNotice();
+const gaugeMap = createGaugeMap(byId("map"), {
+  onTileError: () => {
+    tilesFailed = true;
+    showNotice();
+  },
+  onSelect: (id) => openDetails(gauges.find((gauge) => gauge.id === id)),
 });
 
 async function load() {
@@ -38,6 +42,7 @@ async function load() {
         : "";
     fillCounties();
     render();
+    refreshDetails();
   } catch (error) {
     console.error(error);
     if (gauges === null) {
@@ -52,14 +57,18 @@ async function load() {
   showNotice();
 }
 
-function render() {
+function shownGauges() {
   const county = countySelect.value;
   const status = statusSelect.value;
-  const shown = gauges.filter(
+  return gauges.filter(
     (gauge) =>
       (!county || gauge.county === county) &&
       (!status || gauge.status === status),
   );
+}
+
+function render() {
+  const shown = shownGauges();
   gaugeMap.show(shown);
   byId("count").textContent = `Showing ${shown.length} of ${gauges.length} gauges`;
 

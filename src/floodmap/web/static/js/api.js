@@ -19,3 +19,8 @@ export async function fetchMapData() {
   ]);
   return { gauges, health };
 }
+
+export function fetchReadings(gaugeId, hours) {
+  const id = encodeURIComponent(gaugeId);
+  return getJson(`/api/gauges/${id}/readings?hours=${hours}`);
+}

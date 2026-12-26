@@ -79,8 +79,26 @@ main {
   border-top: 1px solid var(--line);
 }
 
-.filter-panel,
+/* On phones, the sidebar's sections are placed around the map instead. */
+.sidebar {
+  display: contents;
+}
+
+.filter-panel {
+  order: 1;
+}
+
+.main-view {
+  order: 2;
+}
+
 .legend-panel {
+  order: 4;
+}
+
+.filter-panel,
+.legend-panel,
+.details {
   padding: 1rem;
 }
 
@@ -143,6 +161,32 @@ button {
 .hint {
   color: var(--muted);
   font-size: 0.85rem;
+}
+
+.details {
+  border-top: 1px solid var(--line);
+}
+
+.details-header {
+  display: flex;
+  align-items: start;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.details h2 {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.details p {
+  margin: 0.5rem 0 0;
+}
+
+.chart-box {
+  position: relative;
+  height: 14rem;
+  margin-top: 0.5rem;
 }
 
 .map-area {
@@ -250,22 +294,28 @@ button {
     height: 100vh;
   }
 
-  /* Filters above the legend on the left, with the map filling the rest. */
   main {
-    display: grid;
-    grid-template: auto 1fr / 20rem 1fr;
+    flex-direction: row;
     min-height: 0;
   }
 
-  .legend-panel {
-    grid-row: 2;
+  .sidebar {
+    display: block;
+    width: 20rem;
     overflow-y: auto;
+    border-right: 1px solid var(--line);
+  }
+
+  .main-view {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-width: 0;
   }
 
   .map-area {
-    grid-row: 1 / 3;
-    grid-column: 2;
+    flex: 1;
     height: auto;
-    border-left: 1px solid var(--line);
+    min-height: 0;
   }
 }

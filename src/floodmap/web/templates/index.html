@@ -9,6 +9,7 @@
   <link rel="stylesheet" href="{{ url_for('static', filename='vendor/leaflet-1.9.4/leaflet.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
   <script src="{{ url_for('static', filename='vendor/leaflet-1.9.4/leaflet.js') }}" defer></script>
+  <script src="{{ url_for('static', filename='vendor/chart.js-4.6.4/chart.umd.min.js') }}" defer></script>
   <script src="{{ url_for('static', filename='js/app.js') }}" type="module"></script>
 </head>
 <body>
@@ -26,43 +27,63 @@
   <p id="notice" class="notice" role="status" hidden></p>
 
   <main>
-    <section class="filter-panel" aria-label="Filters">
-      <form id="filters" class="filters">
-        <label for="county">County</label>
-        <select id="county" disabled>
-          <option value="">All counties</option>
-        </select>
+    <div class="sidebar">
+      <section class="filter-panel" aria-label="Filters">
+        <form id="filters" class="filters">
+          <label for="county">County</label>
+          <select id="county" disabled>
+            <option value="">All counties</option>
+          </select>
 
-        <label for="status">Status</label>
-        <select id="status" disabled>
-          <option value="">All statuses</option>
-        </select>
+          <label for="status">Status</label>
+          <select id="status" disabled>
+            <option value="">All statuses</option>
+          </select>
 
-        <button type="reset" id="clear">Clear filters</button>
-      </form>
-      <p id="count" role="status"></p>
-    </section>
+          <button type="reset" id="clear">Clear filters</button>
+        </form>
+        <p id="count" role="status"></p>
+      </section>
 
-    <section class="map-area" aria-label="Map of river gauges">
-      <div
-        id="map"
-        data-tile-url="{{ tiles.url }}"
-        data-tile-credit="{{ tiles.credit }}"
-        data-tile-max-zoom="{{ tiles.max_zoom }}"
-      ></div>
-      <div id="message" class="message" role="status">
-        <p id="message-text">Loading gauges…</p>
-        <button type="button" id="retry" hidden>Try again</button>
-      </div>
-    </section>
+      <section class="legend-panel">
+        <h2>Change over 3 hours</h2>
+        <ul id="legend" class="legend"></ul>
+        <p class="hint">
+          These are this project's own thresholds, not official flood levels.
+        </p>
+      </section>
+    </div>
 
-    <section class="legend-panel">
-      <h2>Change over 3 hours</h2>
-      <ul id="legend" class="legend"></ul>
-      <p class="hint">
-        These are this project's own thresholds, not official flood levels.
-      </p>
-    </section>
+    <div class="main-view">
+      <section class="map-area" aria-label="Map of river gauges">
+        <div
+          id="map"
+          data-tile-url="{{ tiles.url }}"
+          data-tile-credit="{{ tiles.credit }}"
+          data-tile-max-zoom="{{ tiles.max_zoom }}"
+        ></div>
+        <div id="message" class="message" role="status">
+          <p id="message-text">Loading gauges…</p>
+          <button type="button" id="retry" hidden>Try again</button>
+        </div>
+      </section>
+
+      <section id="details" class="details" aria-labelledby="details-title" hidden>
+        <div class="details-header">
+          <h2 id="details-title"></h2>
+          <button type="button" id="details-close">Close</button>
+        </div>
+        <p id="chart-message" role="status"></p>
+        <button type="button" id="chart-retry" hidden>Try again</button>
+        <div id="chart-box" class="chart-box" hidden>
+          <canvas id="chart" role="img"></canvas>
+        </div>
+        <p id="details-summary"></p>
+        <p id="chart-note" class="hint" hidden>
+          The scale fits this gauge's own range and doesn't start at zero.
+        </p>
+      </section>
+    </div>
   </main>
 
   <noscript>

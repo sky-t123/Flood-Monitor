@@ -34,7 +34,7 @@ def test_page_uses_the_configured_map_tiles(client) -> None:
 def test_every_local_file_on_the_page_exists(client) -> None:
     paths = re.findall(r'(?:src|href)="(/[^"]+)"', client.get("/").text)
 
-    assert len(paths) >= 5
+    assert len(paths) >= 6
     for path in paths:
         assert client.get(path).status_code == 200, path
 
