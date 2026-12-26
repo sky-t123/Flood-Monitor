@@ -1,6 +1,6 @@
-"""Settings for the trend rule, kept in one place so they are easy to tune.
+"""Project settings, kept in one place so they are easy to tune.
 
-These thresholds are this project's own choices. They are not official flood
+The trend thresholds are this project's own choices. They are not official flood
 levels and must not be used to describe a river as flooding.
 """
 
@@ -22,3 +22,24 @@ TREND_LOOKBACK_TOLERANCE: Final = timedelta(minutes=30)
 
 # A gauge whose latest reading is older than this has no recent data.
 STALE_AFTER: Final = timedelta(hours=3)
+
+# USGS Water Data API.
+USGS_BASE_URL: Final = "https://api.waterdata.usgs.gov/ogcapi/v1/collections"
+USGS_API_KEY_VARIABLE: Final = "USGS_API_KEY"
+STATE_NAME: Final = "Alabama"
+GAGE_HEIGHT_CODE: Final = "00065"
+USGS_PAGE_SIZE: Final = 1000
+USGS_MAX_PAGES: Final = 100
+
+# Seconds to wait for a connection, then for each part of the response.
+USGS_TIMEOUT_SECONDS: Final = (5, 30)
+
+# Waits of 1, 2, then 4 seconds between the four attempts.
+USGS_MAX_ATTEMPTS: Final = 4
+USGS_FIRST_RETRY_SECONDS: Final = 1.0
+
+# If USGS asks for a longer wait than this, give up until the next run.
+USGS_MAX_RETRY_SECONDS: Final = 60.0
+
+# Log a warning when this few requests are left in the rate limit.
+USGS_LOW_REQUESTS_REMAINING: Final = 50
