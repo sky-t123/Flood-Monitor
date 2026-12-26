@@ -5,13 +5,11 @@ holds up a visitor, and the website keeps working if this process stops.
 """
 
 import logging
-import os
 import signal
 import sqlite3
 import threading
 import time
 from datetime import timedelta
-from pathlib import Path
 
 from floodmap import config
 from floodmap.db import repository
@@ -56,11 +54,7 @@ def main() -> None:
     for signal_number in (signal.SIGINT, signal.SIGTERM):
         signal.signal(signal_number, lambda *_: stop.set())
 
-    path = Path(
-        os.environ.get(config.DATABASE_PATH_VARIABLE)
-        or config.DEFAULT_DATABASE_PATH
-    )
-    path.parent.mkdir(parents=True, exist_ok=True)
+    path = config.database_path()
     connection = repository.connect(path)
     logger.info("Collecting into %s every %s", path, config.COLLECT_EVERY)
     try:

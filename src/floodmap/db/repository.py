@@ -54,6 +54,14 @@ def connect(path: Path | str) -> sqlite3.Connection:
     return connection
 
 
+def connect_read_only(path: Path | str) -> sqlite3.Connection:
+    """Open an existing database for reading. Any write is an error."""
+    connection = sqlite3.connect(path)
+    connection.row_factory = sqlite3.Row
+    connection.execute("PRAGMA query_only = ON")
+    return connection
+
+
 def known_gauge_ids(connection: sqlite3.Connection) -> set[str]:
     return {row["id"] for row in connection.execute("SELECT id FROM gauges")}
 
@@ -235,6 +243,24 @@ def gauge_levels(
     ]
 
 
+def series_levels(
+    connection: sqlite3.Connection, time_series_id: str, since: datetime
+) -> list[tuple[datetime, float | None]]:
+    """Return (time, level) for one series, oldest first."""
+    rows = connection.execute(
+        """
+        SELECT observed_at, level_ft FROM readings
+        WHERE time_series_id = ? AND observed_at >= ?
+        ORDER BY observed_at
+        """,
+        (time_series_id, to_timestamp(since)),
+    )
+    return [
+        (datetime.fromtimestamp(row["observed_at"], UTC), row["level_ft"])
+        for row in rows
+    ]
+
+
 def delete_readings_before(
     connection: sqlite3.Connection, time: datetime
 ) -> int:
@@ -255,6 +281,19 @@ def last_success_started_at(
         """
     ).fetchone()
     return _from_timestamp(row["started_at"])
+
+
+def last_success_finished_at(
+    connection: sqlite3.Connection,
+) -> datetime | None:
+    """Return when stored data was last brought up to date."""
+    row = connection.execute(
+        """
+        SELECT MAX(finished_at) AS finished_at FROM ingestion_runs
+        WHERE error IS NULL
+        """
+    ).fetchone()
+    return _from_timestamp(row["finished_at"])
 
 
 def start_run(connection: sqlite3.Connection, started_at: datetime) -> int:

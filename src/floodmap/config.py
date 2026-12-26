@@ -4,7 +4,9 @@ The trend thresholds are this project's own choices. They are not official
 flood levels and must not be used to describe a river as flooding.
 """
 
+import os
 from datetime import timedelta
+from pathlib import Path
 from typing import Final
 
 # Changes in water level, in feet, over TREND_LOOKBACK.
@@ -69,3 +71,18 @@ ACTIVE_WITHIN: Final = timedelta(days=7)
 
 # Older readings are deleted, and are skipped if USGS sends them.
 KEEP_READINGS_FOR: Final = timedelta(days=30)
+
+# Website. The data counts as stale after about four missed imports.
+UPDATES_STALE_AFTER: Final = timedelta(hours=1)
+MAX_READING_HOURS: Final = 168
+DEFAULT_RISING_LIMIT: Final = 10
+MAX_RISING_LIMIT: Final = 50
+
+
+def database_path() -> Path:
+    """Return where the database is, creating its folder if needed."""
+    path = Path(
+        os.environ.get(DATABASE_PATH_VARIABLE) or DEFAULT_DATABASE_PATH
+    )
+    path.parent.mkdir(parents=True, exist_ok=True)
+    return path
