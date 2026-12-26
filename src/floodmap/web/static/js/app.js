@@ -8,6 +8,8 @@ import { showRising } from "./rising.js";
 import { STATUSES, statusIcon } from "./status.js";
 
 const REFRESH_MS = 5 * 60 * 1000;
+// Check more often while a new database is being filled.
+const FIRST_LOAD_REFRESH_MS = 15 * 1000;
 
 const byId = (id) => document.getElementById(id);
 const filters = byId("filters");
@@ -18,6 +20,8 @@ const retryButton = byId("retry");
 let gauges = null; // null until the first successful load.
 let tilesFailed = false;
 let dataWarning = "";
+let nextRefresh = REFRESH_MS;
+let refreshTimer;
 
 const gaugeMap = createGaugeMap(byId("map"), {
   onTileError: () => {
@@ -28,6 +32,7 @@ const gaugeMap = createGaugeMap(byId("map"), {
 });
 
 async function load() {
+  clearTimeout(refreshTimer);
   retryButton.hidden = true;
   if (gauges === null) {
     showMessage("Loading gauges…");
@@ -37,10 +42,9 @@ async function load() {
     gauges = data.gauges;
     byId("updated").textContent =
       `Last updated: ${formatTime(data.health.last_updated)}`;
-    dataWarning =
-      data.health.status === "stale" && gauges.length > 0
-        ? "New data hasn't arrived for over an hour, so this may be out of date."
-        : "";
+    dataWarning = describeAge(data.health);
+    nextRefresh =
+      data.health.last_updated === null ? FIRST_LOAD_REFRESH_MS : REFRESH_MS;
     fillCounties();
     render();
     showRising(data.rising, chooseRising);
@@ -57,6 +61,17 @@ async function load() {
     }
   }
   showNotice();
+  refreshTimer = setTimeout(load, nextRefresh);
+}
+
+function describeAge(health) {
+  if (health.status === "ok" || gauges.length === 0) {
+    return "";
+  }
+  if (health.last_updated === null) {
+    return "Readings are still loading for the first time. This can take a minute.";
+  }
+  return "New data hasn't arrived for over an hour, so this may be out of date.";
 }
 
 function shownGauges() {
@@ -151,4 +166,3 @@ retryButton.addEventListener("click", load);
 
 fillStatuses();
 load();
-setInterval(load, REFRESH_MS);
