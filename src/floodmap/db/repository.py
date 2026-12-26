@@ -12,6 +12,7 @@ from datetime import UTC, datetime
 from importlib import resources
 from pathlib import Path
 
+from floodmap import config
 from floodmap.usgs.parser import Gauge, Reading
 
 
@@ -21,6 +22,23 @@ class SaveCounts:
 
     added: int
     revised: int
+
+
+@dataclass(frozen=True, slots=True)
+class GaugeLevel:
+    """A gauge's latest water level and how much it has changed."""
+
+    gauge_id: str
+    name: str
+    county: str | None
+    site_type: str
+    latitude: float
+    longitude: float
+    time_series_id: str
+    latest_at: datetime | None  # None if no stored reading has a value.
+    latest_ft: float | None
+    earlier_at: datetime | None  # None if nothing is close to 3 hours before.
+    change_ft: float | None
 
 
 def connect(path: Path | str) -> sqlite3.Connection:
@@ -116,6 +134,107 @@ def save_readings(
     return SaveCounts(added=max(added, 0), revised=max(revised, 0))
 
 
+def gauge_levels(
+    connection: sqlite3.Connection, now: datetime
+) -> list[GaugeLevel]:
+    """Return the level and recent change for each active gauge."""
+    rows = connection.execute(
+        """
+        -- The newest reading with a value, for each recently active series.
+        WITH latest AS (
+            SELECT
+                time_series.id AS series_id,
+                time_series.gauge_id,
+                (
+                    SELECT observed_at FROM readings
+                    WHERE time_series_id = time_series.id
+                      AND level_ft IS NOT NULL
+                    ORDER BY observed_at DESC
+                    LIMIT 1
+                ) AS latest_at
+            FROM time_series
+            WHERE EXISTS (
+                SELECT 1 FROM readings
+                WHERE time_series_id = time_series.id
+                  AND observed_at >= :active_since
+            )
+        ),
+        -- One series per gauge. Prefer a working sensor, then use the ID so
+        -- the choice does not switch back and forth between runs.
+        ranked AS (
+            SELECT *, ROW_NUMBER() OVER (
+                PARTITION BY gauge_id
+                ORDER BY
+                    latest_at >= :fresh_since DESC,
+                    latest_at IS NULL,
+                    series_id
+            ) AS choice
+            FROM latest
+        ),
+        chosen AS (
+            SELECT * FROM ranked WHERE choice = 1
+        ),
+        -- Readings near the lookback time, ranked by how close they are.
+        candidates AS (
+            SELECT
+                series_id,
+                observed_at,
+                level_ft,
+                ROW_NUMBER() OVER (
+                    PARTITION BY series_id
+                    ORDER BY
+                        ABS(observed_at - (latest_at - :lookback)),
+                        observed_at
+                ) AS closeness
+            FROM chosen
+            JOIN readings ON time_series_id = series_id
+            WHERE level_ft IS NOT NULL
+              AND observed_at
+                  BETWEEN latest_at - :lookback - :tolerance
+                  AND latest_at - :lookback + :tolerance
+        )
+        SELECT
+            gauges.*,
+            chosen.series_id,
+            latest_at,
+            newest.level_ft AS latest_ft,
+            earlier.observed_at AS earlier_at,
+            newest.level_ft - earlier.level_ft AS change_ft
+        FROM chosen
+        JOIN gauges ON gauges.id = chosen.gauge_id
+        LEFT JOIN readings AS newest
+            ON newest.time_series_id = chosen.series_id
+            AND newest.observed_at = latest_at
+        LEFT JOIN candidates AS earlier
+            ON earlier.series_id = chosen.series_id
+            AND closeness = 1
+        ORDER BY gauges.id
+        """,
+        {
+            "active_since": to_timestamp(now - config.ACTIVE_WITHIN),
+            "fresh_since": to_timestamp(now - config.STALE_AFTER),
+            "lookback": int(config.TREND_LOOKBACK.total_seconds()),
+            "tolerance": int(config.TREND_LOOKBACK_TOLERANCE.total_seconds()),
+        },
+    )
+    return [
+        GaugeLevel(
+            gauge_id=row["id"],
+            name=row["name"],
+            county=row["county"],
+            site_type=row["site_type"],
+            latitude=row["latitude"],
+            longitude=row["longitude"],
+            time_series_id=row["series_id"],
+            latest_at=_from_timestamp(row["latest_at"]),
+            latest_ft=row["latest_ft"],
+            earlier_at=_from_timestamp(row["earlier_at"]),
+            change_ft=row["change_ft"],
+        )
+        for row in rows
+    ]
+
+
 def delete_readings_before(
     connection: sqlite3.Connection, time: datetime
 ) -> int:
@@ -135,9 +254,7 @@ def last_success_started_at(
         WHERE finished_at IS NOT NULL AND error IS NULL
         """
     ).fetchone()
-    if row["started_at"] is None:
-        return None
-    return datetime.fromtimestamp(row["started_at"], UTC)
+    return _from_timestamp(row["started_at"])
 
 
 def start_run(connection: sqlite3.Connection, started_at: datetime) -> int:
@@ -179,3 +296,7 @@ def to_timestamp(time: datetime) -> int:
     if time.tzinfo is None:
         raise ValueError("time must have a time zone")
     return int(time.timestamp())
+
+
+def _from_timestamp(seconds: int | None) -> datetime | None:
+    return None if seconds is None else datetime.fromtimestamp(seconds, UTC)

@@ -64,5 +64,8 @@ HISTORY_PERIOD: Final = timedelta(days=7)
 # much overlap in case USGS publishes some changes late.
 CHANGES_OVERLAP: Final = timedelta(hours=1)
 
+# A gauge with no readings for this long is left off the map.
+ACTIVE_WITHIN: Final = timedelta(days=7)
+
 # Older readings are deleted, and are skipped if USGS sends them.
 KEEP_READINGS_FOR: Final = timedelta(days=30)
