@@ -1,6 +1,6 @@
 # River and Flood Monitor
 
-A web app that collects USGS river levels across Alabama and map how fast each one is rising or falling.
+A web app that collects USGS river levels across Alabama and maps how fast each one is rising or falling.
 
 > Unofficial student project using provisional USGS data. Not for safety decisions. For flood warnings, visit [weather.gov](https://www.weather.gov).
 
@@ -8,13 +8,31 @@ The app loads the last 7 days of Alabama readings from USGS into SQLite and adds
 
 **Live demo:** https://alabama-river-monitor.fly.dev
 
-**Screenshot:** coming soon
+![The map of Alabama gauges with a 7-day water level chart open](docs/screenshot.jpg)
 
 **Tools:** Python, Flask, SQLite, JavaScript, Leaflet, Chart.js, Requests, Gunicorn, Docker, Fly.io, pytest, GitHub Actions
 
 ## Architecture
 
-To be added as the parts are built.
+```mermaid
+flowchart LR
+    usgs[USGS Water Data API]
+    subgraph app [One machine]
+        collector[Collector<br>every 15 minutes]
+        db[(SQLite)]
+        web[Flask website<br>and JSON API]
+    end
+    browser[Browser<br>map and charts]
+    tiles[USGS map tiles]
+
+    usgs -->|new and revised readings| collector
+    collector -->|writes| db
+    db -->|reads only| web
+    web -->|page and JSON| browser
+    tiles --> browser
+```
+
+The collector asks USGS for changes and saves them. The website only reads the database, so a visitor never waits on USGS. Both run from the same Docker image.
 
 ## Run it with Docker
 
@@ -98,9 +116,10 @@ A status is `rising_quickly`, `rising`, `steady`, `falling` or `no_recent_data`.
 - **Fetching and parsing are separate.** The client handles the network and the parser handles the data, so each can be tested alone. Tests use saved USGS responses and never call the live service.
 - **One bad record does not stop an update.** Malformed records are skipped and logged. If a whole response is unreadable, the update fails with a clear error.
 - **Retries are limited.** Temporary failures get up to four attempts with increasing waits. If USGS asks for a wait of more than a minute, the app stops instead of holding up the job.
-- **The database prevents duplicates.** A unique constraint on the time series and observation time makes imports safe to repeat, even if two overlap. If USGS revises a reading, the stored value is updated.
+- **The database prevents duplicates.** A unique constraint on the time series and observation time makes imports safe to repeat, even if two overlap. If USGS revises a reading from the last 7 days, the stored value is updated.
 - **Each run asks for what changed since the last successful run.** On an empty database, that means the last 7 days, so the first load and catching up after an outage use the same code.
 - **Each page is saved in its own transaction.** A page is stored completely or not at all, and an interrupted load keeps the pages it finished. If USGS is unavailable, stored data stays as it was and the failure is recorded.
+- **A run is only a success if nothing needs retrying.** If a new gauge's details cannot be fetched, the other gauges are still saved, but the run counts as failed so the next one asks for the skipped readings again.
 - **The collector is a separate process from the website.** A slow USGS request cannot hold up a visitor. The cost is having two processes to run, which Docker Compose handles.
 - **Times are stored as whole UTC seconds.** This makes "three hours earlier" simple subtraction. The cost is that raw rows are harder to read by eye.
 - **SQL finds the readings and Python judges them.** One query pairs each gauge's latest reading with the one closest to 3 hours earlier. A small function then turns the change into a status, which keeps the rules easy to test.
@@ -113,6 +132,8 @@ A status is `rising_quickly`, `rising`, `steady`, `falling` or `no_recent_data`.
 - **A chart's readings load when its gauge is selected.** This keeps the map quick to open. The cost is a short wait for each chart.
 - **Leaflet and Chart.js are stored in the project.** The site does not depend on a CDN. The cost is updating them by hand.
 - **Map tiles come from the USGS National Map.** They are public domain, need no key, and show rivers clearly. The address is in one config file, and the gauges still work if the tiles fail.
+- **The Docker image uses exact library versions.** Every build gets the versions that were tested. The cost is updating them by hand.
+- **Each website process has four threads.** One slow connection does not hold up other visitors. Many at once still could, so a public copy should sit behind a proxy, as the demo does on Fly.io.
 - **One image, two containers.** The website and collector run from the same image but fail and restart separately. They share a database file, so both must run on the same machine.
 - **The demo runs both parts on one Fly.io machine.** A Fly.io disk attaches to only one machine, so `start-both.sh` runs them together. If either one stops, it stops the other and the machine restarts, so the site cannot look healthy while its data goes out of date. The cost is a short outage during each restart or deployment.
 - **Trend settings live in one file.** See [`config.py`](src/floodmap/config.py). The thresholds are this project's own, not official flood levels.
@@ -121,11 +142,12 @@ A status is `rising_quickly`, `rising`, `steady`, `falling` or `no_recent_data`.
 
 - USGS marks recent readings as provisional and may revise them.
 - Outages longer than 7 days leave a gap in the stored data.
-- Readings are deleted after 30 days.
+- Readings are kept for 30 days, but the site shows only the last 7. The rest leaves room for longer charts later.
+- Revisions to readings more than 7 days old are not picked up.
 - The browser code is checked by hand, not by automated tests.
 - A rise is not always caused by rain. Tides affect gauges near the coast, and dam releases affect gauges downstream.
 - Water levels are measured from each gauge's own reference point, so levels at two gauges cannot be compared directly.
 
-## Next steps
+## License
 
-Add a screenshot and an architecture diagram.
+[MIT](LICENSE). Leaflet and Chart.js keep their own licenses, stored next to their files.
